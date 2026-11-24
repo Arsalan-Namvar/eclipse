@@ -1831,3 +1831,31 @@ Deployed only BluetoothService.qml and BluetoothDetail.qml, originals under
 ~/eclipse-backups/bluetooth-quick-20261119-092015/. No full sync/install, pairing
 reset or key-file access. Temporary surface/files removed. No commit/push.
 
+## OMP scrollback reset — 2026-11-24
+
+On arsalan, OMP 19.1.1 in Kitty 0.51.1 repeatedly rewrote the installed
+Eclipse theme every two seconds while the exported source theme stayed unchanged.
+An isolated HOME/PTY session using the real OMP theme API returned
+`colors.btwMode must be a string or a number (was missing)`. Each rejected
+theme application fell back to dark and repainted; the extension recorded its
+theme timestamp only on success, so every status heartbeat retried it.
+
+Added btwMode to the generator's existing blue color group. Record the attempted
+theme timestamp before applying it, so a rejection is reported once and another
+attempt requires a changed source file. Status publishing and subsequent desktop
+theme changes remain enabled. Applied the focused generator/extension changes
+and the missing generated color on this machine; the running session recovered
+without restart. No broad setup deployment or OMP binary/config change.
+
+`node --test tests/test_omp_theme.mjs` passed both regressions: generator color
+coverage and rejected-theme heartbeat/change recovery. `./setup check` passed
+all five syntax sections. Used Kitty remote control to scroll the actual OMP
+window up two pages: its visible text stayed identical over six seconds (three
+heartbeats), and the installed theme mtime stayed unchanged. Restored the live
+view to the bottom afterward. No provider prompt or account/session database
+reads. Originals: `~/eclipse-backups/omp-scroll-reset-20261124/`.
+
+Rollback: restore the backed-up installed generator and extension; restart OMP
+to reload extension code. Restoring the old exported theme also restores the
+known incompatibility, so do not restore it during ordinary recovery.
+

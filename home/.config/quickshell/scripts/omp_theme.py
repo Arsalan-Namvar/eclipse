@@ -30,7 +30,7 @@ def emit(palette):
             (green, "success toolDiffAdded syntaxString thinkingLow statusLineGitClean statusLineStaged"),
             (red, "error toolDiffRemoved statusLineDirty"),
             (yellow, "warning syntaxNumber thinkingMedium statusLineGitDirty statusLineSpend statusLineUntracked statusLineCost"),
-            (blue, "syntaxKeyword thinkingMinimal bashMode pythonMode statusLineOutput"),
+            (blue, "syntaxKeyword thinkingMinimal bashMode pythonMode btwMode statusLineOutput"),
         ]
         for color, names in groups:
             colors.update({name: color for name in names.split()})

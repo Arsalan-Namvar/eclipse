@@ -78,9 +78,11 @@ export default function eclipse(pi: ExtensionAPI) {
                 const temporary = `${target}.${instance}.tmp`;
                 writeFileSync(temporary, contents, { mode: 0o600 });
                 renameSync(temporary, target);
+                // A rejected theme also repaints OMP. Retry only after a file
+                // change, not on every two-second status heartbeat.
+                themeStamp = stamp;
                 const result = await ctx.ui.setTheme("eclipse-desktop");
                 if (!result.success) throw new Error(result.error || "OMP rejected Eclipse theme");
-                themeStamp = stamp;
             }
         } catch (error) {
             if (!warned) {
