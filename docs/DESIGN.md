@@ -30,6 +30,16 @@ scope has been implemented in the checkout. Runtime acceptance is not complete;
 see the implementation checkpoint below. Earlier feature-review descriptions
 record the original inspection/decision context, not current implementation status.
 
+## Architecture decision records
+
+The ADRs below capture rationale for accepted architectural decisions recorded
+here; this document retains feature scope, acceptance criteria, and decision status.
+They do not introduce new requirements or claim runtime verification.
+
+- [0001: Build Eclipse on Impasto, not on Omarchy](adr/0001-build-on-impasto-not-omarchy.md)
+- [0002: Limit desktop extras to the owner's use](adr/0002-limit-desktop-extras-to-personal-use.md)
+- [0003: Use two shared material domains](adr/0003-use-two-shared-material-domains.md)
+
 ## Review method
 
 Review one area at a time. For each feature, record:
