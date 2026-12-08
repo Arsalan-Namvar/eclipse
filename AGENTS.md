@@ -38,6 +38,20 @@ Use `docs/DESIGN.md` for project decisions and the feature-review record. Do not
 infer preferences from silence or turn suggestions into accepted requirements.
 Keep undecided items explicit. Update the record when decisions are made.
 
+## Pull request completion
+
+After a requested PR merge, confirm GitHub reports it merged, then complete
+cleanup without a separate prompt: switch to `main`, pull with `--ff-only`,
+and delete the PR branch both locally and on `origin` if it still exists.
+Preserve uncommitted work; if switching or pulling would overwrite it, stop
+and explain rather than stashing, resetting, or discarding it.
+
+Use normal local branch deletion first. After a squash/rebase merge, force-delete
+only when the local branch tip matches the merged PR's recorded head commit and
+the merge commit is present on updated `main`; otherwise preserve the branch and
+report the additional work. Finish by confirming `main` is checked out and both
+PR branch refs are absent. An unmerged or merely closed PR is not cleanup approval.
+
 ## Machines and safety
 
 - The owner has a separate laptop running Arch Linux with Impasto installed.
