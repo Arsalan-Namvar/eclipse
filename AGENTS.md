@@ -92,3 +92,17 @@ Do not mix a repository-wide rename into an unrelated feature change.
   corrected behavior. Add focused behavioral regression coverage where useful.
 - Update relevant documentation and decision status with implemented changes.
 - Do not claim unrun tests, unobserved behavior, or test-laptop deployment.
+
+## Agent skills
+
+### Issue tracker
+
+Use GitHub Issues in `Arsalan-Namvar/eclipse`; read `docs/agents/issue-tracker.md` before tracker operations.
+
+### Triage labels
+
+Use the five default triage roles; read `docs/agents/triage-labels.md` before applying triage labels.
+
+### Domain docs
+
+Use a single-context layout; read `docs/agents/domain.md` before exploring domain terminology or architectural decisions.
