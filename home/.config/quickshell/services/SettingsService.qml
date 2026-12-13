@@ -34,15 +34,24 @@ Singleton {
     readonly property alias barStyle: config.barStyle
     readonly property alias barEverywhere: config.barEverywhere
     readonly property alias barHidden: config.barHidden
+    readonly property alias barAutohide: config.barAutohide
     readonly property alias screenCorners: config.screenCorners
     readonly property alias gameMode: config.gameMode
     readonly property alias barLeft: config.barLeft
     readonly property alias barRight: config.barRight
+    readonly property alias trayHidden: config.trayHidden
+    readonly property alias notificationRules: config.notificationRules
+    readonly property alias osdStyle: config.osdStyle
+    readonly property alias volumeMax: config.volumeMax
     readonly property alias islandSummary: config.islandSummary
+    readonly property alias islandSpectrum: config.islandSpectrum
     readonly property alias lyrics: config.lyrics
+    readonly property alias mediaCover: config.mediaCover
+    readonly property alias mediaDesign: config.mediaDesign
     readonly property alias islandActivities: config.islandActivities
     readonly property alias chipShape: config.chipShape
     readonly property alias chipFigure: config.chipFigure
+    readonly property alias chipHover: config.chipHover
     readonly property alias desktopEdges: config.desktopEdges
     readonly property alias centreButtons: config.centreButtons
     readonly property alias centreTop: config.centreTop
@@ -51,9 +60,14 @@ Singleton {
     readonly property alias centreRows: config.centreRows
     readonly property alias centreToggles: config.centreToggles
     readonly property alias weatherPlace: config.weatherPlace
+    readonly property alias weatherUnits: config.weatherUnits
+    readonly property alias weatherIcons: config.weatherIcons
     readonly property alias launcherResults: config.launcherResults
     readonly property alias launcherOrder: config.launcherOrder
     readonly property alias launcherFits: config.launcherFits
+    readonly property alias launcherBareMath: config.launcherBareMath
+    readonly property alias launcherFallbacks: config.launcherFallbacks
+    readonly property alias launcherSearchUrl: config.launcherSearchUrl
     readonly property alias emojiTone: config.emojiTone
     readonly property alias cameraEnabled: config.cameraEnabled
     readonly property alias cameraEffect: config.cameraEffect
@@ -70,15 +84,24 @@ Singleton {
     readonly property alias userAvatar: config.userAvatar
     readonly property alias doNotDisturb: config.doNotDisturb
     readonly property alias recorderAudio: config.recorderAudio
+    readonly property alias captureNames: config.captureNames
+    readonly property string captureSuffix: root.captureNames === "time" ? "" : "_impasto"
     readonly property alias captureShape: config.captureShape
     readonly property alias captureKind: config.captureKind
+    readonly property alias controlsClock: config.controlsClock
+    readonly property alias controlsBattery: config.controlsBattery
+    readonly property alias tileMenuOnLabel: config.tileMenuOnLabel
     readonly property alias notesHandwriting: config.notesHandwriting
     readonly property alias deckOnEmpty: config.deckOnEmpty
     readonly property alias spectrumOnEmpty: config.spectrumOnEmpty
     readonly property alias workspaceCount: config.workspaceCount
     readonly property alias workspaceMax: config.workspaceMax
     readonly property alias workspaceMode: config.workspaceMode
+    readonly property alias workspaceNumbers: config.workspaceNumbers
     readonly property alias workspaceStyle: config.workspaceStyle
+    readonly property alias workspaceApps: config.workspaceApps
+    readonly property alias workspaceNumbersOnSuper: config.workspaceNumbersOnSuper
+    readonly property alias superTapLauncher: config.superTapLauncher
     readonly property alias motionScale: config.motionScale
     readonly property alias motionCurve: config.motionCurve
     readonly property alias animationPreset: config.animationPreset
@@ -94,6 +117,8 @@ Singleton {
     readonly property alias surfaceStyle: config.surfaceStyle
     readonly property alias barSides: config.barSides
     readonly property alias wallpaperTransition: config.wallpaperTransition
+    readonly property alias wallpaperFavourites: config.wallpaperFavourites
+    readonly property alias themeTargets: config.themeTargets
     readonly property alias fontFamily: config.fontFamily
     readonly property alias fontMono: config.fontMono
     readonly property alias notificationTimeout: config.notificationTimeout
@@ -108,6 +133,7 @@ Singleton {
     readonly property alias shakeToFind: config.shakeToFind
     readonly property alias nightLight: config.nightLight
     readonly property alias nightTemperature: config.nightTemperature
+    readonly property alias powerTileProfile: config.powerTileProfile
     readonly property alias lidPolicy: config.lidPolicy
     readonly property alias idleLock: config.idleLock
     readonly property alias idleScreen: config.idleScreen
@@ -294,6 +320,12 @@ Singleton {
         { id: "on",    label: "Always",   note: "The figure always beside it" }
     ]
 
+    // Figures can appear beside a chip or below it without changing its width.
+    readonly property var chipHovers: [
+        { id: "widen", label: "Inline", note: "The figure opens beside the piece" },
+        { id: "card", label: "Pill", note: "A small pill drops from the bar under the piece" }
+    ]
+
     // No writes until the file has been read: `onAdapterUpdated` writes the
     // whole adapter, so an early `set` would overwrite every stored preference
     // with defaults. A second shell instance sharing the file makes the race
@@ -323,11 +355,11 @@ Singleton {
     // the person: kept across switches, left out of exports and untouched by
     // Reset. The recorder and capture entries are last-used state.
     readonly property var machineKeys: [
-        "displays", "lidPolicy", "workspaceMode",
+        "displays", "lidPolicy", "workspaceMode", "workspaceNumbers",
         "userName", "userAvatar", "language", "keyboard", "weatherPlace",
         "emojiTone",
-        "doNotDisturb", "nightLight", "nightTemperature", "barHidden",
-        "gameMode",
+        "doNotDisturb", "notificationRules", "nightLight", "nightTemperature", "barHidden",
+        "gameMode", "powerTileProfile", "volumeMax", "themeTargets", "wallpaperFavourites",
         "cameraEnabled", "cameraEffect", "cameraReactions",
         "recorderAudio", "captureShape", "captureKind"
     ]
@@ -446,12 +478,13 @@ Singleton {
         for (const row of root.keymap)
             if (row.combination === "@removed")
                 delete next[row.description]
-        if (version >= root.currentKeymapVersion || root.keymap.length === 0)
+        if (root.keymap.length === 0)
             return next
         for (const row of root.keymap) {
             const kept = next[row.description]
             if (row.combination === "@removed"
-                    || ((version < 1 || row.description === "Shell · Open settings")
+                    || (version < root.currentKeymapVersion
+                        && (version < 1 || row.description === "Shell · Open settings")
                         && typeof kept === "string" && kept !== ""
                         && row.legacy.some(old => root.keyChord(old) === root.keyChord(kept))))
                 delete next[row.description]
@@ -695,6 +728,9 @@ Singleton {
         // island still comes down for what it has to show.
         property bool barHidden: false
 
+        // Reveal at the top edge; unlike zen, pointer access remains available.
+        property bool barAutohide: false
+
         // Every screen's four corners rounded off in black.
         property bool screenCorners: false
 
@@ -728,6 +764,9 @@ Singleton {
         // Row id from `WallpaperService.transitions`; `random` picks anew on
         // each change.
         property string wallpaperTransition: "wipe"
+        property var wallpaperFavourites: []
+        // Null enables every palette writer; a list opts applications in.
+        property var themeTargets: null
 
 
         // One of `barStyles`.
@@ -737,13 +776,33 @@ Singleton {
         property var barLeft: null
         property var barRight: null
 
+        // Application-provided tray ids left out of the bar, not stopped.
+        property var trayHidden: []
+
+        // Per sender: mute, history only, popup only; absent means normal.
+        property var notificationRules: ({})
+
+        // State notices as an island readout, transient notification, or off.
+        property string osdStyle: "island"
+
+        // Opt-in output amplification; retained across visual profiles.
+        property int volumeMax: 100
+
         // Hovering the island opens the glance; a click still opens the
         // control centre.
         property bool islandSummary: true
 
+        // Off, the resting music activity uses a glyph without an analyser.
+        property bool islandSpectrum: true
+
         // The playing track's lyrics, looked up on lrclib.net while
         // something on screen shows them.
         property bool lyrics: true
+
+        // Shared artwork shape, included in visual profiles.
+        property string mediaCover: "rectangle"
+        // Keep the compact card unless the wide player is selected.
+        property string mediaDesign: "card"
 
         // Null means `besideDefaults`.
         property var islandActivities: null
@@ -754,6 +813,7 @@ Singleton {
         // One of `chipShapes` and one of `chipFigures`.
         property string chipShape: "icon"
         property string chipFigure: "on"
+        property string chipHover: "widen"
 
         property int launcherResults: 9
 
@@ -766,14 +826,20 @@ Singleton {
         // `launcherResults` caps it either way.
         property bool launcherFits: false
 
+        // Plain arithmetic precedes apps; explicit fallback rows follow them.
+        property bool launcherBareMath: true
+        property bool launcherFallbacks: true
+        property string launcherSearchUrl: "https://www.google.com/search?q="
+
         // Skin tone for emoji that have one: 0 is the default yellow, 1 to 5
         // light to dark. The person's, so it stays with the machine.
         property int emojiTone: 0
 
         // ── CAMERA ──────────────────────────────────────────────────
         //
-        // Off takes the virtual camera away from every program.
-        property bool cameraEnabled: true
+        // Off takes the virtual camera away from every program. Off until
+        // switched on, since a call with effects costs a core.
+        property bool cameraEnabled: false
 
         // One of `CameraService.effects`.
         property string cameraEffect: "natural"
@@ -803,8 +869,8 @@ Singleton {
         property string lockClock: "stacked"
 
         // What is playing on the lock: "lyrics" (the player and its lyrics),
-        // "player" or "off"; and behind it, the "cover" blurred or the
-        // "desktop" as without music.
+        // "player" or "off". Behind it: "cover" while music plays, otherwise
+        // the "desktop" screenshot, or "wallpaper" without capturing windows.
         property string lockMusic: "lyrics"
         property string lockMusicGround: "cover"
 
@@ -818,10 +884,18 @@ Singleton {
 
         property bool recorderAudio: false
 
+        // Saved screenshots, recordings and photos: time with or without the suffix.
+        property string captureNames: "impasto"
+
         // The capture surface reopens on its last shape and kind. The
         // destination is not stored: it resets to saving a file.
         property string captureShape: "region"
         property string captureKind: "photo"
+
+        // Optional control-centre readouts and split icon/menu click targets.
+        property bool controlsClock: false
+        property bool controlsBattery: false
+        property bool tileMenuOnLabel: false
 
         // Note bodies in the handwriting font instead of the UI font.
         property bool notesHandwriting: true
@@ -840,9 +914,16 @@ Singleton {
         // `shared`: every screen shares the same workspaces. `screen`: each
         // has ten of its own, the main screen 1–10 and the rest after it.
         property string workspaceMode: "screen"
+        // "block": number each screen's ten from 1; "real": show workspace IDs.
+        property string workspaceNumbers: "block"
         // How the strip draws each workspace: a shape (`dots`, `bars`, `rings`)
         // or its number written out (`numbers`, `roman`, `kanji`, `greek`).
         property string workspaceStyle: "dots"
+        // Up to four distinct applications beside the active workspace.
+        property bool workspaceApps: false
+        // Temporary numbers and launcher-on-tap are independent opt-ins.
+        property bool workspaceNumbersOnSuper: false
+        property bool superTapLauncher: false
 
         // Percentage. 100 is the designed speed; 0 disables animation.
         property int motionScale: 100
@@ -941,6 +1022,9 @@ Singleton {
         // Anything wttr.in accepts: a city, postcode or airport code. Empty
         // lets wttr.in geolocate by IP, which can be tens of kilometres off.
         property string weatherPlace: ""
+        // wttr.in carries both sets of readings: Celsius by default, Fahrenheit on request.
+        property string weatherUnits: "m"
+        property string weatherIcons: "glyph"
 
 
         // Idle timeouts in minutes, 0 = never; all off by default.
@@ -953,6 +1037,9 @@ Singleton {
         // warm. `SunsetService` drives hyprsunset.
         property bool nightLight: false
         property int nightTemperature: 4000
+
+        // Last non-balanced profile picked; kept with this machine.
+        property string powerTileProfile: "power-saver"
 
         // Closing the lid with another screen connected: `off` disables the
         // panel and moves its workspaces, `keep` leaves it on, `system`

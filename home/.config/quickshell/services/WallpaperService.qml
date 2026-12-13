@@ -14,6 +14,8 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 
+import "../theme"
+
 // Lists the bundled wallpapers and the animated ones, and applies them. Emits
 // `applied` instead of calling ThemeService, so the dependency only runs one
 // way.
@@ -44,6 +46,35 @@ QtObject {
 
     function isMotion(path: string): bool {
         return root.motionExtensions.test(path)
+    }
+
+    // Keep saved paths even when discovery cannot see them. A removable or
+    // renamed collection can return without losing its stars.
+    readonly property var favourites: {
+        const available = new Map()
+        for (const entry of root.wallpapers)
+            available.set(entry.path, entry)
+        for (const entry of root.animated)
+            available.set(entry.path, entry)
+        return (SettingsService.wallpaperFavourites ?? [])
+            .map(path => available.get(path))
+            .filter(entry => entry !== undefined)
+    }
+
+    function isFavourite(path: string): bool {
+        return path !== "" && (SettingsService.wallpaperFavourites ?? []).indexOf(path) >= 0
+    }
+
+    function toggleFavourite(path: string): void {
+        if (path === "")
+            return
+        const kept = Array.from(SettingsService.wallpaperFavourites ?? [])
+        const at = kept.indexOf(path)
+        if (at >= 0)
+            kept.splice(at, 1)
+        else
+            kept.push(path)
+        SettingsService.set("wallpaperFavourites", kept)
     }
 
     readonly property Process scanProcess: Process {
@@ -102,7 +133,7 @@ QtObject {
             } else {
                 console.warn("Could not apply wallpaper:", root.asked)
                 // the warning alone only reaches the log
-                OsdService.requested("󰀦", "Could not apply wallpaper", -1)
+                OsdService.requested("󰀦", Tr.t("Could not apply wallpaper"), -1)
                 // `apply` named it already: read back what is really up
                 root.asked = ""
                 root.currentProcess.running = true

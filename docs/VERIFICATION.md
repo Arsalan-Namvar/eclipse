@@ -1859,3 +1859,960 @@ Rollback: restore the backed-up installed generator and extension; restart OMP
 to reload extension code. Restoring the old exported theme also restores the
 known incompatibility, so do not restore it during ordinary recovery.
 
+## Notification history actions after popup timeout — 2026-12-09
+
+Verified on the separate Eclipse test laptop using Quickshell 0.3.2. Popup
+timeout now hides listed notifications without closing their default action.
+Transient notifications still expire, and explicit removal closes notifications.
+
+`python3 -m unittest discover -s tests -p test_notification_history.py -v`
+passed the isolated real-QML/D-Bus regression for timeout, history action,
+transient expiry, clear and individual removal. `./setup check` passed all five
+syntax sections. Quickshell warned that its build used Qt 6.12.0 while the
+laptop has Qt 6.12.1; no package changes were made.
+
+Deployed only `services/NotificationService.qml`, retaining the original under
+`~/.local/state/impasto/notification-timeout-backup.phzIZVqe/`. Inspected the
+actual history panel after timeout. A real pointer click on its row delivered
+the sender's `default` action and closed the panel. Repeated with
+`notify-send --action=default=Open --expire-time=0`; stdout reported `default`.
+`hyprctl configerrors` was empty. Removed the disposable notifications and input
+helpers afterward. The daily-use workstation's installed configuration was not
+changed.
+
+Rollback: restore the backed-up service file and reload the laptop shell.
+
+## Fullscreen volume and brightness readouts — 2026-12-09
+
+Verified on the separate Eclipse test laptop. Readouts appear above a fullscreen
+Kitty window with the clock and side capsules hidden. Inspected screenshots of
+volume at 79%, brightness at 97%, and the fullscreen window after the readout
+disappeared. Restored volume to 80%, brightness to 100%, and exited fullscreen.
+
+The real-bar regression covers stacking, exit animation, interruptions by panels
+and notifications, and authentication priority. The fullscreen-state regression
+covers the initial client query without edge widgets and fullscreen entry/exit.
+`python3 -m unittest discover -s tests -p 'test_fullscreen*.py' -v` passed both
+tests; `./setup check` passed all five syntax sections. `hyprctl configerrors`
+was empty. Initial smoke commands issued during shell reload returned
+`Not ready to accept queries yet`; repeated volume after IPC was ready and
+visually confirmed the readout. No CLI readiness fix is claimed.
+
+Deployed only `bar/Bar.qml` and `services/HyprlandService.qml`. Originals are in
+`~/.local/state/impasto/fullscreen-readout-backup.PbY0tPMb/`. Removed the temporary
+live probe. No broad sync/install, package changes, or daily-use desktop changes.
+
+Rollback: restore those two backed-up files to their respective installed
+locations and reload the laptop shell.
+
+## Microphone selection in Sound — 2026-12-09
+
+Integrated upstream `b899690` on the separate Eclipse test laptop. Sound shows
+input choices below outputs and reserves their height. A focused real-panel
+pointer regression exercises input arrival, selection/checkmark changes,
+removal, and unchanged output/volume/mute using isolated device fixtures.
+
+The live test exposed a pre-existing discovery cycle: non-default inputs were
+filtered on properties that only arrive after tracking, while only accepted
+inputs were tracked. A temporary PipeWire remapped source was present but
+untracked with empty properties. Filtering by `PwNodeType.AudioSource` removes
+that cycle. A real-panel pointer click then changed PipeWire's default source
+to the temporary input and updated its checkmark; output, volume and mute
+remained unchanged. Restored the original default source and unloaded the
+temporary module. No microphone audio was recorded or saved.
+
+`python3 -m unittest discover -s tests -p test_sound_inputs.py -v` passed;
+`./setup check` passed all five syntax sections. Inspected the installed Sound
+panel with its built-in input and output selected. The laptop retains its
+existing Qt 6.12.0 build / Qt 6.12.1 runtime warning; no package changes.
+
+Deployed only `services/AudioService.qml` and `bar/island/SoundDetail.qml`;
+originals are in `~/.local/state/impasto/sound-input-backup.ymfMJE96/`. No broad
+sync/install or daily-use desktop changes. Rollback: restore those two files
+to their respective installed directories and reload the laptop shell.
+
+## Control-centre media and weather navigation — 2026-12-09
+
+Integrated upstream `eb03fd9` on the separate Eclipse test laptop. A pointer
+regression exercises the real cards, block signal forwarding, island and module
+routing with isolated media/weather readings. It verifies cover and weather
+navigation, unavailable weather leaving controls open, playback/track actions
+without navigation, and disabled cards rejecting clicks.
+
+`python3 -m unittest discover -s tests -p test_card_navigation.py -v` passed;
+`python3 -m unittest discover -s tests -p test_fullscreen_bar.py -v` passed.
+`./setup check` passed all five syntax sections. The installed control centre
+was visually inspected, including its initial unavailable states. A temporary
+silent MPRIS service supplied a media card; a real pointer click on its cover
+opened the existing player detail. The weather service subsequently obtained a
+real reading, and a real pointer click on that card opened the forecast detail.
+Inspected screenshots of both details. Removed the temporary player and input
+helpers; no packages or persistent input permissions were changed.
+
+Deployed only `bar/island/controls/BlockFace.qml`, `MediaCard.qml`,
+`WeatherCard.qml`, and `bar/widgets/DynamicIsland.qml`. Originals are under
+`~/.local/state/impasto/card-navigation-backup.Ihag34j8/`, with matching relative
+paths. `hyprctl configerrors` was empty. The existing Qt 6.12.0 build / Qt 6.12.1
+runtime warning remains. No broad sync/install or daily-use desktop changes.
+
+Rollback: restore those four backed-up files to their matching installed paths
+and reload the laptop shell.
+
+## Power profiles and launcher actions — 2026-12-09
+
+Integrated upstream power-profile selection and Balanced resting tile behavior
+(`d2a02f4`, `9f53c06`, `d555d24`), plain launcher arithmetic (`3050435`), and
+explicit launcher action rows (`9c1fa48`, `f9754eb`) in the test laptop checkout.
+Retained Eclipse's arithmetic/fallback opt-outs and existing launcher modes.
+
+Focused checks passed after the final code/test edit:
+`test_power_profiles.py`, `test_launcher_actions.py`, `test_launcher_camera.py`,
+`test_backend_services.py`, and `test_card_navigation.py`, each invoked with
+`python3 -m unittest discover -s tests -p <filename> -v`. `./setup check` passed
+Python, Lua, Bash, JSON, and TOML syntax checks.
+
+Power coverage uses real QML pointer interactions with an isolated power
+transport: Balanced/Saver/Performance transitions, remembered target and invalid
+target fallback, two/three supported profiles, external updates, daemon absence,
+battery sizing, and segmented-control modes. Launcher coverage exercises real
+result rendering and pointer activation, exact command argv, Unicode URL
+encoding, addresses, arithmetic exclusions, blank queries, explicit/custom
+prefixes, opt-outs, clipboard answer, application launch, and no execution from
+typing alone. Its command-capture helper excludes the two unrelated optional-tool
+startup probes rather than treating them as launcher activations.
+
+Deployed only the affected Quickshell files, preserving installed originals in
+`~/.local/state/impasto/power-launcher-backup.eX69gWF5/`. The `added-files` list
+records new installed paths. No broad sync/install or daily-use desktop changes.
+Hot reload initially failed to discover the new PowerDetail type. A shell
+restart loaded it successfully; the existing supervisor also restarted its
+instance, and the extra manually launched instance was stopped. The power page
+then rendered all three profiles with Balanced selected. Compositor configuration
+errors were empty. The laptop still has a Quickshell Qt 6.12.0 build against Qt
+6.12.1 runtime; a crash reporter appeared during restart. No package rebuild or
+claim that this compatibility warning is fixed.
+
+Live pointer smoke switched Saver, Performance, then Balanced; `powerprofilesctl
+get` confirmed each selection. The Power tile then toggled Balanced to remembered
+Performance and back to Balanced; its chevron opened the profile list. Restored
+Balanced. The installed launcher rendered `408` for `12 * 34`, and selecting the
+answer copied `408` to the clipboard. `example.com` rendered all four address,
+search, background-command, and held-terminal rows. Settings > Launcher > Results
+rendered the arithmetic toggle and the beginning of the Fallbacks section.
+No live arbitrary command or browser launch was needed: isolated activation tests
+verify their exact argv without executing the supplied command. Battery-card
+selector behavior was verified in the QML regression; the laptop's current bar
+layout does not expose a battery chip. A temporary authentication lockout caused
+by incorrectly formatted sudo input expired; SSH access recovered. Temporary
+input helpers were removed. No persistent input permissions were changed.
+
+Rollback: restore the backed-up files to matching paths under
+`~/.config/quickshell/`, remove only paths listed in `added-files`, and restart
+the laptop shell so its type cache is rebuilt.
+
+## Capture filenames and weather units — 2026-12-09
+
+Implemented and deployed only in the SSH test laptop's `~/eclipse` checkout and
+matching installed files. The daily-use workstation's checkout and live desktop
+were not changed. Target: Arch Linux 7.3.7, Quickshell 0.3.2, Wayland eDP-1.
+
+Imported capture naming (`f978880`) and weather units (`2e32aa1`), retaining
+the existing Celsius and `_impasto` defaults. Settings > Modules exposes both
+selectors. Screenshot/editor, recording and camera-photo writers consume the
+live suffix. Direct screen/text CLI capture queries the shell preference unless
+an explicit environment override is present; it remains usable without a shell.
+Weather refreshes pin each request's units and reject superseded-unit responses
+before the existing queue requests the newest preference. Bluetooth pairing and
+forgetting (`a0a654f`) remain excluded in favor of the accepted bluetui ownership.
+
+After the final source/test edit, these focused unittest discovery files passed
+(23 tests total): `test_capture_names.py`, `test_capture_cli.py`,
+`test_camera_worker.py`, `test_launcher_camera.py`, `test_weather_units.py`,
+`test_upstream_backends.py`, `test_backend_services.py`, and
+`test_card_navigation.py`. `./setup check` passed Python, Lua, Bash, JSON and
+TOML syntax. Weather coverage includes both units, missing fields, unavailable
+readings, idle changes, repeated in-flight changes, stale-response rejection,
+retained last readings and recovery. Capture coverage includes unset/default and
+explicit-empty suffixes, editor saves, recording state, camera paths, shell
+unavailability and CLI overrides. An initial regression-harness failure was a
+stale asynchronous FileView reload; blocking subsequent log reads fixed it.
+
+Live pointer smoke selected °F and Time alone and confirmed persistence plus an
+empty `capture.options` suffix. Real `impasto capture screen` saves produced
+`2026-12-09-153844.png` and `2026-12-09-153848_impasto.png` in an isolated
+temporary directory. The Control Centre weather card visibly changed from 7°,
+feels 3°, high/low 7°/3° to 44°, feels 37°, high/low 45°/37° after selecting °F.
+A live Fahrenheit backend request also returned a valid reading. Restored °C
+and Time and impasto; removed the temporary input helper and capture directory.
+`hyprctl configerrors` was empty. Real recording and camera hardware captures
+were not repeated in this batch; their filename paths have isolated regression
+coverage instead.
+
+Existing environment warning: Quickshell reports it was built against Qt 6.12.0
+while Qt 6.12.1 is installed. No package changes were made in this batch.
+
+Rollback files: `~/.local/state/impasto/capture-weather-backup.MlJpqiAC/`.
+Restore its `quickshell/` paths under `~/.config/quickshell/` and `bin/impasto`
+under `~/.local/bin/`, then reload the laptop shell. No other files need restoring.
+
+## Network speed and wallpaper search — 2026-12-09
+
+Implemented and deployed only in the SSH test laptop's `~/eclipse` checkout and
+affected installed Quickshell files. Target: Arch Linux 7.3.7, Quickshell 0.3.2,
+Wayland eDP-1 at 1920×1080. The daily-use checkout and desktop were not changed.
+
+Adapted network speed (`9acc819`) to the retained module catalogue and resident
+sampler. Rates and counters cover all non-loopback interfaces; counters describe
+current interfaces since activation, not guaranteed totals since boot. The
+separate IPv4 rows choose the lowest-metric usable default route and obtain its
+local address without spawning a command. Missing IPv4 information does not
+claim the machine is offline. No saved layout is changed by deployment.
+
+Adapted wallpaper search (`ca56899`) without introducing collections or
+favourites. Static and animated pages search names independently; the palette
+page retains its own navigation. Search never applies merely from typing.
+
+After the final source and translation edits, these commands passed:
+
+- `python3 -m unittest discover -s tests -p test_network_speed.py -v`:
+  five tests, 0.764 seconds. Includes rate/counter resets, non-loopback scope,
+  route selection, missing route/address, actual service-stream ingest, detail
+  rendering, existing stats consumer rendering and layout-editor placement.
+- `python3 -m unittest discover -s tests -p test_wallpaper_search.py -v`:
+  one production-QML regression, 1.723 seconds. Includes fuzzy/case-insensitive
+  ranking, editor input, filtered navigation/Enter, no match, Escape clearing,
+  page changes, palette separation, list refresh and asynchronous selection.
+- `./setup check`: Python, Lua, Bash, JSON and TOML syntax passed.
+
+Live pointer smoke placed Network speed through Settings > Bar > Layout and
+opened its card. The card visibly rendered download/upload rates and counters,
+interface `wlp2s0`, IPv4 address and both history lines. Removed the temporary
+bar entry through the layout editor; the original saved left/right lists were
+confirmed restored.
+
+Live keyboard smoke typed wallpaper searches, invoked Enter on a no-match
+query without changing the current wallpaper, and applied the filtered
+`0-black-moon.jpg` result with Enter. Switched pages using Down, then restored
+the original `japanese-castle-full-moon.jpeg` through the wallpaper IPC. Full
+static/animated/palette input edge coverage is in the isolated QML regression.
+The disposable uinput helper was compiled with warnings enabled, used for real
+pointer/keyboard events, and removed afterward; no persistent input permission
+or package changes were made. `hyprctl configerrors` was empty.
+
+Scoped deployment backup: `~/.local/state/impasto/network-search-backup.G5PQcZke/`.
+Restore its `.config/quickshell/` paths under the matching home paths and remove
+only paths listed in `added-files`, then reload the shell. Hot reload loaded
+this batch successfully; no shell restart was needed. Existing IPC QVariant
+warnings and clipboard watcher warning remain; this batch does not fix them
+or the previously recorded Qt build/runtime compatibility warning.
+
+## Launcher alphabet and media-cover shape — 2026-12-09
+
+Implemented and deployed only in the SSH test laptop's `~/eclipse` checkout and
+affected installed Quickshell files. Target: Arch Linux, Quickshell 0.3.2,
+Wayland eDP-1 at 1920×1080. The daily-use checkout and desktop were not changed.
+
+Adapted the alphabetical launcher index (`824dca1`) to actual rendered overflow,
+including fixed-height lists. The strip changes the existing selection rather
+than launching an application. Case/accent-normalized sorting keeps letter
+groups contiguous, with digits/non-Latin names grouped at the end under `#`.
+Search, other launcher modes, short lists and By use order hide the strip.
+
+Adapted media-cover shape (`e671e3b`) through one shared CoverArt component and
+the existing Modules settings. Rectangle remains the default. Circle uses the
+smaller slot dimension; transparent art and missing/loading/error fallbacks
+retain each consumer's styling. Artwork does not add position-polling subscribers.
+The compact media module's existing loudness ring is unchanged.
+
+After final source and translation edits, all 14 tests passed across these
+focused commands (`python3 -m unittest discover -s tests -p <file> -v`):
+
+- `test_launcher_alphabet.py`: 1 test, 1.621 seconds; overflow/visibility, accents,
+  case, pointer/keyboard selection, exact launches, last row, typing and refresh.
+- `test_launcher_actions.py`: 1 test, 1.016 seconds.
+- `test_launcher_camera.py`: 1 test, 3.026 seconds.
+- `test_upstream_backends.py`: 8 tests, 0.041 seconds.
+- `test_backend_services.py`: 1 test, 0.379 seconds.
+- `test_media_cover.py`: 1 test, 3.056 seconds; saved/default preferences, rendered
+  shapes including non-square slots, transparent/loading/broken/ready images,
+  actual consumers, destruction and position-subscriber balance.
+- `test_card_navigation.py`: 1 test, 5.065 seconds.
+- `./setup check`: Python, Lua, Bash, JSON and TOML syntax passed.
+
+Live pointer/keyboard smoke selected alphabetical order, displayed the letter
+strip, jumped to Z and typed a search to hide it. Media smoke used a disposable
+MPRIS player with generated artwork, not real audio playback. Settings > Modules
+changed Rectangle to Circle; the control-centre artwork visibly changed shape.
+All retained artwork consumers and card navigation have isolated QML regression
+coverage; this smoke does not claim each consumer was manually opened.
+
+Restored launcher order `recent`, cover shape `rectangle`, bar style `island`
+and the original left/right module lists. Stopped the disposable player and
+removed the temporary input/player helpers. No packages, services or persistent
+input permissions were changed. `hyprctl configerrors` was empty; hot reload
+reported Configuration Loaded. Existing Qt 6.12.0/6.12.1 compatibility, IPC
+QVariant and clipboard watcher warnings remain outside this batch.
+
+Scoped deployment backup: `~/.local/state/impasto/alphabet-cover-backup.AAgO28Sa/`.
+Restore its `.config/quickshell/` paths under the matching home paths and remove
+only paths listed in `added-files`, then reload the laptop shell.
+
+## Keyboard layout card and workspace number display — 2026-12-09
+
+Implemented and deployed only in the SSH test laptop's `~/eclipse` checkout and
+the nine affected installed Quickshell files. Target: Arch Linux, Quickshell
+0.3.2, Wayland eDP-1 at 1920×1080. The daily-use checkout and desktop were not
+changed. Added an optional Keyboard module and a machine-local workspace-number
+display preference; existing bar layouts and workspace routing are unchanged.
+
+After final source edits, `./setup check` passed Python, Lua, Bash, JSON and
+TOML syntax. All 10 tests passed with
+`python3 -m unittest discover -s tests -p <file> -v`:
+
+- `test_keyboard_layout.py`: 1 test, 6.936 seconds. Exercises the production
+  service/card/editor, missing/late main keyboard, variants and comma-containing
+  names, duplicate names/index selection, reload/hotplug, in-flight event races,
+  exact switch arguments, invalid selections, command failures, long lists,
+  malformed device reports and no recurring polling after discovery settles.
+- `test_workspace_numbers.py`: 1 test, 1.864 seconds. Exercises the real settings
+  control, three-screen numbering, indicator glyphs, shared-mode locking,
+  unchanged routing/focus/occupancy, profile isolation and durable reload.
+- `test_workspace_state.py`: 1 test, 0.310 seconds; scratchpad/numbered-strip
+  regression.
+- `test_network_speed.py`: 5 tests, 0.738 seconds; existing module catalogue,
+  service/card/editor and sampler consumers.
+- `test_fullscreen_state.py`: 1 test, 0.543 seconds.
+- `test_fullscreen_bar.py`: 1 test, 2.099 seconds.
+
+Live pointer smoke placed Keyboard using Settings > Bar > Layout, opened its
+card, selected Persian (Windows), and confirmed the compositor's main keyboard
+reported active index 1. Selected English (US) and confirmed index 0. The card
+visibly followed the selected layout. Settings > Bar > Workspaces changed the
+numbering choice to Real and persisted it, then restored Per screen. Physical
+multi-monitor numbering was not tested; three-screen behavior is covered by the
+isolated QML regression. Removed the temporary Keyboard placement through the
+editor and confirmed the original left/right module lists were restored.
+
+`hyprctl configerrors` was empty. Hot reload reported Configuration Loaded.
+Existing IPC QVariant and clipboard-watcher warnings remain outside this batch;
+the shell log also retains an earlier crash/restart entry, not a crash during
+this batch's final smoke. No packages, services or persistent input permissions
+were changed. The disposable pointer helper was removed after smoke testing.
+
+Scoped deployment backup: `~/.local/state/impasto/keyboard-numbers-backup.C4SMSXKv/`.
+Restore its `.config/quickshell/` paths under the matching home paths and remove
+only paths listed in `added-files`, then reload the laptop shell.
+
+## Resting music and bar hover cards — 2026-12-10
+
+Implemented and scoped-deployed on the SSH test laptop (Arch Linux,
+1920×1080 eDP-1). The daily-use workstation's installed configuration was not
+changed. Existing laptop source changes were preserved.
+
+After the final QML change, `./setup check` passed Python, Lua, Bash, JSON and
+TOML syntax. Focused Wayland regressions passed:
+
+- `python3 -m unittest discover -s tests -p test_island_display.py -v`
+  (1 test, 8.510 seconds): real Bar/BarChip/IslandRest components; grouped,
+  spread, island and bezel cards; no chip widening; leave/dwell/click/mode
+  cancellation; chip-to-chip ownership and position; long-label bounds;
+  buttons without cards; music spectrum removal/recreation; pause/resume;
+  unrelated spectrum subscriptions retained; analyser stop after linger;
+  persisted settings.
+- `python3 -m unittest discover -s tests -p test_fullscreen_bar.py -v`
+  (1 test, 2.101 seconds): fullscreen readout and panel stacking.
+- `python3 -m unittest discover -s tests -p test_media_cover.py -v`
+  (1 test, 3.037 seconds): artwork pixels and shared consumer lifetimes.
+
+Live settings opened through Super+Comma's compositor action. Visually inspected
+the Island music toggle and switched it off/on, observing its persisted value.
+Selected Figure > On hover and Pill in Bar > Layout, then hovered the installed
+volume chip: the joined card displayed “Volume · 68%”. Repeated this visual
+smoke after the final QML change. Original preferences were restored:
+islandSpectrum=true, chipFigure=off, chipHover=widen. Settings was closed.
+
+No live music playback or physical multi-monitor session was exercised; the
+music analyser lifecycle was covered by isolated QML with controlled media state.
+`hyprctl configerrors` was empty and shell reload logged Configuration Loaded.
+Existing IPC QVariant and clipboard-watcher warnings remain outside this batch.
+No packages, services or persistent input permissions changed; the disposable
+uinput pointer was destroyed and its remote helper removed.
+
+Scoped installed-file backup:
+`~/.local/state/impasto/island-display-backup.twBrziJY/`.
+Restore its `.config/quickshell/` files to the matching home paths and reload
+the shell to roll back this deployment. No installed files were added.
+
+## Temporary keep-awake and wallpaper lock — 2026-12-10
+
+Implemented and scoped-deployed on the SSH test laptop only (Arch Linux,
+1920×1080 eDP-1). The daily-use workstation's installed configuration was not
+changed. Existing laptop source work was preserved.
+
+After the final production-code edit:
+
+- `./setup check`: Python, Lua, Bash, JSON and TOML syntax passed.
+- `python3 -m unittest discover -s tests -p test_lock_idle.py -v`: passed,
+  1 test in 2.142 seconds. Real lock state machine, idle monitors, controls
+  catalogue and QuickTile with isolated authentication/transport. Covered all
+  three idle monitors off/on, unchanged policy, zero timeouts, manual lock while
+  inhibited, wallpaper latching/URL encoding, missing wallpaper without capture,
+  unlock cleanup, desktop capture and nonpersistent keep-awake state.
+- `test_power_profiles.py`: passed, 1 test in 2.651 seconds.
+- `test_fullscreen_bar.py`: passed, 1 test in 2.101 seconds.
+- `hyprctl configerrors`: empty.
+
+Visually exercised the installed Background choices with music set to Off,
+selected The wallpaper, locked through the existing IPC and inspected the real
+lock surface. No runtime lock JPEGs were present. Focused the password pill and
+authenticated successfully through PAM using disposable kernel input events.
+Visually exercised Keep awake through the real optional-tile editor and live
+second toggle page: active No idle lock, then inactive Idle as set.
+
+Restored cover/lyrics, island bar style, original visible block placement,
+2×3 toggle size and original six-toggle order. Keep awake is off and removed
+from that custom list. During smoke an accidental block removal was repaired
+through the existing tray; the replacement block has a new internal key and
+explicitly stores the same six tiles. Settings and control centre were closed.
+
+No physical multi-monitor session, real idle-duration suspend, or wake from an
+idle-darkened panel was exercised. Missing-image privacy has isolated coverage;
+the actual lock used the laptop's valid wallpaper. Existing IPC QVariant warnings
+remain; the log also contained Bar.qml null-width warnings during reload/layout
+transitions. No packages, services or persistent input permissions changed. The
+disposable input device was destroyed and its remote helper removed.
+
+Installed-file backup: `~/.local/state/impasto/lock-idle-backup.ZOZfXjeg/`.
+Restore its `.config/quickshell/` paths under the matching home paths and reload
+the laptop shell to roll back this batch. No installed paths were added.
+
+## Lock keyboard feedback and password visibility — 2026-12-10
+
+Implemented and scoped-deployed on the SSH test laptop only (Arch Linux,
+1920×1080 eDP-1). The daily-use workstation's installed configuration was not
+changed. Existing laptop source work was preserved.
+
+After the final production-code and regression-test edits:
+
+- `./setup check`: Python, Lua, Bash, JSON and TOML syntax passed.
+- `python3 -m unittest discover -s tests -p test_lock_idle.py -v`: passed,
+  1 test in 2.279 seconds. Extended the real lock-account harness to cover
+  masked initial/new entries, reveal/hide clicks, keyboard focus, another
+  surface remaining masked, clear/rest/authentication privacy, Caps warning
+  priority, multiple/single layouts, missing main keyboard, malformed device
+  reports, and lock-only keyboard polling. Existing wallpaper and idle cases
+  also passed.
+- `python3 -m unittest discover -s tests -p test_keyboard_layout.py -v`:
+  passed, 1 test in 6.969 seconds; covers the keyboard service's existing bar
+  consumer, layout switching, refresh ordering and hotplug behavior.
+
+Visually exercised the installed eye button, layout feedback (English/Persian),
+actual Caps Lock warning, and real PAM password unlock. The laptop normally
+maps Caps Lock to layout switching (`grp:caps_toggle`); temporarily removed that
+runtime option to exercise genuine Caps Lock, then restored it and reloaded
+Hyprland. Earlier smoke attempts included a wrong-layout/password failure and
+idle-rest gaps; contiguous input with the disposable keyboard explicitly set
+to English completed authentication. The last screenshot shows the desktop.
+Final `hyprctl configerrors` was empty after restoring compositor configuration.
+
+No persistent keyboard settings, packages, services or input permissions were
+changed. The disposable input device was destroyed and helper removed. Physical
+multi-monitor hardware was not tested; reveal isolation used two real account
+components in the isolated regression harness. The SDDM greeter was not changed.
+
+Installed-file backup: `~/.local/state/impasto/lock-keyboard-backup.Xo2pArNL/`.
+Restore its `.config/quickshell/` paths under the matching home paths and reload
+the laptop shell to roll back this batch. No installed paths were added.
+
+## Number-key quick controls and session navigation — 2026-12-10
+
+Scoped source/deployment on the SSH test laptop, Arch Linux, Hyprland 0.57.2,
+1920×1080 eDP-1. Changed only NetworkDetail, BluetoothDetail, SoundDetail and
+SessionPanel in the installed shell; preserved other source and configuration.
+
+After the final production-code and regression-test edits:
+
+- `./setup check`: Python, Lua, Bash, JSON and TOML syntax passed.
+- `test_panel_shortcuts.py`: 1 test passed in 3.848 s, actual QML key dispatch
+  with isolated hardware/action services. Covers output/input independence,
+  reordered/empty lists, missing rows, modifier guards, Wi-Fi active/saved/open/
+  secured actions, radio/busy guards, focused password digits, submit/cancel/
+  clearing, Bluetooth disabled/busy states, Tab/backtab/arrows, changing an
+  armed session selection, double activation, Enter confirmation and expiry.
+- `test_sound_inputs.py`: 1 test passed in 0.517 s.
+- `test_bluetooth_devices.py`: 1 test passed in 0.279 s.
+- `test_vpn.py`: 8 tests passed in 0.005 s.
+- Final `hyprctl configerrors`: empty.
+
+Visually inspected all four installed panels and their hints. Disposable kernel
+keyboard input moved the real session selection with Tab and armed Log out with
+3 without executing it. Selected the existing sole sound output with 1. Opened
+the second, unknown secured Wi-Fi row with 2, typed a masked digit, then cancelled
+with Escape without submitting or interrupting SSH. Bluetooth has no paired
+hardware here: inspected its empty state and pressed 1 safely; real Bluetooth
+connect/disconnect and switching distinct physical audio outputs remain untested.
+Destructive actions were exercised only against isolated action recording.
+
+Quickshell reports a pre-existing Qt build/runtime mismatch (6.12.0/6.12.1);
+no package rebuild or upgrade was performed. No packages, services, persistent
+input settings or permissions changed. Panels closed; disposable input device
+destroyed and helper removed. Physical multi-monitor behavior was not tested.
+
+Installed-file backup: `~/.local/state/impasto/panel-keys-backup.16xgRhU9/`.
+Restore its `.config/quickshell/` paths under the matching home paths and reload
+the laptop shell to roll back this batch. No installed paths were added.
+
+## Weather icon styles and clock fallback — 2026-12-10
+
+On the SSH test laptop, after the final code edit:
+
+- `./setup check` passed Python, Lua, Bash, JSON and TOML syntax checks.
+- `python3 -m unittest discover -s tests -p test_weather_units.py -v` passed
+  all 5 tests, including the isolated real-QML service/card/detail fixture.
+- `python3 -m unittest discover -s tests -p test_upstream_backends.py -v`
+  passed all 10 tests.
+- `python3 -m unittest discover -s tests -p test_backend_services.py -v`
+  passed its consumer test.
+- `python3 -m unittest discover -s tests -p test_card_navigation.py -v`
+  passed its card-click/transport test.
+
+Coverage includes Celsius/Fahrenheit refreshes and failed queries; day/night
+boundaries; absent or malformed observation/sun times; automatic versus explicit
+location clock fallback; unknown conditions; optional image loading and missing
+images; and legacy reports without image names.
+
+Deployed only the changed weather QML, backend, translations and registration,
+plus the new `components/WeatherArt.qml`, with backups of existing installed
+files. Live reload reported `WeatherArt is not a type`; restarting only the
+laptop shell loaded the configuration successfully. Actual pointer checks and
+screenshots confirmed the Icons selector in Modules, switching from themed
+glyphs to colour artwork on the control-centre card, and current/hourly artwork
+in the weather detail panel. Missing-image and report compatibility were checked
+in the isolated QML fixture; live bar/glance rendering was not inspected separately.
+
+Restored `weatherIcons` to `glyph`; location remains `tehran` and units `m`.
+Panels closed, disposable input device destroyed and pointer helper removed.
+`hyprctl configerrors` returned no errors. The pre-existing Quickshell Qt
+build/runtime mismatch (6.12.0/6.12.1) and IPC warnings remain; no packages or
+services were changed. No daily-use installation changes.
+
+Installed-file backup: `~/.local/state/impasto/weather-art-backup.n8ihwd7t/`.
+To roll back, restore its `.config/quickshell/` files to matching home paths,
+remove the newly added `.config/quickshell/components/WeatherArt.qml`, then
+restart the laptop shell.
+
+## Notification delivery rules and temporary pictures — 2026-12-10
+
+On the SSH test laptop, the isolated new policy fixture first failed on the old
+service: `Unknown setting: notificationRules` and `Wrong popup policy at case 0`.
+After the final code edit, all of these passed:
+
+- `./setup check`: Python, Lua, Bash, JSON and TOML syntax.
+- `python3 -m unittest discover -s tests -p test_notification_rules.py -v`:
+  private-D-Bus delivery matrix, transient lifetime, critical/DND interactions,
+  picture survival after source deletion, fresh-process restoration and cleanup.
+- `python3 -m unittest discover -s tests -p test_notification_history.py -v`:
+  history action after popup timeout, transient expiry and explicit removal.
+- `python3 -m unittest discover -s tests -p test_fullscreen_bar.py -v`:
+  real-Wayland notification/OSD stacking and interruption.
+
+The first live settings load caught unsupported object-spread syntax in QML;
+replaced it with the existing object-copy convention. Live pointer checks then
+confirmed all four application selectors persist the expected rule and Default
+removes it. Silent added an entry without a popup; Mute and Popup only did not
+enter history. The control-centre history visibly retained a disposable picture
+after deleting its original file. Clearing the three disposable entries removed
+the copied picture. This also exposed a timer callback using an already-destroyed
+timer; the fix clears the reference before destroying it, and both notification
+tests now reject TypeError output. Repeated live expiry and history clearing after
+the final reload produced no new lifecycle error.
+
+Final state: empty `notificationRules`, Do not disturb false, panels closed,
+disposable input helper removed and no retained test pictures. `hyprctl
+configerrors` returned no errors. Existing Qt build/runtime mismatch and IPC
+warnings remain; no package, permission or service changes. Daily-use installed
+files were not changed.
+
+Installed-file backup: `~/.local/state/impasto/notification-rules-backup.ll8CopJX/`.
+Restore its five `.config/quickshell/` paths under the matching home paths and
+reload the laptop shell to roll back. This batch added no installed source paths.
+
+## Transient system-state feedback — 2026-12-10
+
+After the final production-code edit, checks on the SSH test laptop passed:
+
+- `./setup check`: Python, Lua, Bash, JSON and TOML syntax.
+- `python3 -m unittest discover -s tests -p test_state_feedback.py -v`:
+  startup silence, microphone state versus source replacement, device notices,
+  radio coalescing, Keep awake/focus/Night light, Caps refresh and lock-screen
+  suppression, three delivery modes, DND and transient history exclusion.
+- `python3 -m unittest discover -s tests -p test_keyboard_layout.py -v`:
+  production keyboard-module behavior.
+- `python3 -m unittest discover -s tests -p test_fullscreen_bar.py -v`:
+  real-Wayland readout stacking and interruption.
+- `python3 -m unittest discover -s tests -p test_controls_readouts.py -v`:
+  readouts and split-click behavior.
+- `python3 -m unittest discover -s tests -p test_notification_rules.py -v`
+  and `test_notification_history.py`: delivery policies and history lifecycle.
+
+Live screenshots confirmed microphone feedback on the island, transient
+notification delivery, DND suppression, Off-mode silence, and visible Do not
+disturb/Night light island notices. Pointer interaction persisted each delivery
+mode. A disposable uinput keyboard with the layout-switch option temporarily
+cleared produced a real Caps Lock transition and visible “Caps Lock is on”.
+The saved English/Persian Caps-to-layout mapping was not changed; the runtime
+option was restored to `grp:caps_toggle`, with Caps Lock false afterwards.
+
+Radio changes were not applied to the live SSH connection. Additional audio
+hardware and a physical lock-screen cycle were not tested; those event paths
+were covered by the isolated fixture. `hyprctl configerrors` was empty after
+reload. Existing Qt build/runtime mismatch and IPC warnings remain.
+
+Final state: microphone unmuted at its original volume, Do not disturb and
+Night light false, `osdStyle` island, empty notification rules, panels closed.
+Disposable input helpers were removed. No daily-use installation changes.
+
+Installed-file backup: `~/.local/state/impasto/state-feedback-backup.0wnRncCG/`.
+Restore its seven Quickshell files and `.config/hypr/modules/keybinds.lua` to
+their matching home paths, then reload Hyprland and the shell to roll back.
+This batch added no installed source paths.
+
+## Optional panel and notification shortcuts — 2026-12-12
+
+On the SSH test laptop (Hyprland 0.57.2, Quickshell 0.3.2), after the final
+production-code edit, these checks passed:
+
+- `./setup check`: Python, Lua, Bash, JSON and TOML syntax.
+- `lua tests/test_keymap.lua`: migration, collision handling, unbound defaults
+  for all five new actions and preservation of their customized combinations.
+- `python3 -m unittest discover -s tests -p test_panel_shortcuts.py`: existing
+  real-panel key dispatch and confirmation behavior.
+- `python3 -m unittest discover -s tests -p test_notification_rules.py`:
+  private-D-Bus delivery, lifetime, picture restoration and cleanup.
+
+Hyprland registered all five global actions. Live global dispatch opened the
+separate Wi-Fi, Bluetooth and Sound panels; screenshots inspected their actual
+surfaces. Real pointer navigation to Settings → Keys → The shell's own showed
+Media, Wi-Fi, Bluetooth, Sound and Dismiss notification, all unbound. No saved
+shortcut was changed, and physical assignment of a chord was not exercised.
+
+A disposable MPRIS sender exposed a paused track: Media opened its existing
+detail and a second activation closed it. Without a player the action left the
+island collapsed. A disposable critical notification disappeared on dismissal;
+its D-Bus sender received NotificationClosed reason 2. Empty dismissal was inert,
+and dismissal while Sound was open left that panel visible. History retained the
+single disposable entry, then its Clear button removed it. Live lyrics fetching
+was not exercised; the existing media-detail route remains unchanged.
+
+Final state: panels and Settings closed, test history entry cleared, no player
+or disposable input device left running. Throwaway helpers and transfer payload
+removed. `hyprctl configerrors` was empty. Existing Qt build/runtime mismatch
+(6.12.0/6.12.1), IPC QVariant and portal-registration warnings remain. No packages,
+permissions, services, radio connections or audio levels changed. No daily-use
+installation or daily-use checkout source changes.
+
+Backup: `~/.local/state/impasto/backups/batch25-20261212-091248/`. Restore its
+`installed/` paths under the matching home paths and reload the laptop shell and
+Hyprland to roll back. `source/` holds the previous focused checkout files.
+
+## Active-workspace icons and custom Hyprland modules — 2026-12-12
+
+Implemented in `/home/arsalan/eclipse` and deployed only to the SSH test laptop,
+running Hyprland 0.57.2 and Quickshell 0.3.2. No daily-use checkout or installed
+desktop changes. Source and installed backups:
+`~/.local/state/impasto/backups/batch26-20261212-114321/`.
+
+`./setup check` passed Python, Lua, Bash, JSON and TOML syntax. Focused unittest
+discovery passed `test_hypr_custom.py`, `test_workspace_apps.py`,
+`test_workspace_numbers.py`, `test_workspace_state.py`, `test_fullscreen_state.py`
+and `test_fullscreen_bar.py` (six tests). The icon regression uses the real
+settings switch and widget with private state: all seven styles, rendered icon
+bounds, disabled mode, duplicate and case-variant classes, initial-class fallback,
+unknown application fallback, four-icon cap, foreign workspace exclusion, empty
+workspaces and opening/closing windows. Lua coverage exercises missing overrides,
+post-module order, value override and removal with the real entrypoint.
+
+Live pointer input opened Bar → Workspaces and enabled Applications. Screenshots
+showed all seven updated style previews, real icons in Dots and Numbers, and one
+terminal icon for two disposable terminals sharing a class. Clicking workspace 2
+switched to an empty workspace, with no icons; clicking workspace 1 returned.
+Only the laptop's single panel was available; physical multi-monitor behavior was
+not exercised. Settings classes use the existing theme lookup; unrecognized
+classes render a generic application icon.
+
+A temporary `custom/input.lua` set `input:repeat_rate` to 30. After `hyprctl reload`,
+`hyprctl getoption input:repeat_rate -j` reported 30; removing the file and reloading
+restored the original 40. `hyprctl configerrors` was empty. This observes the
+compositor option, not physical key-repeat timing. The temporary override was
+removed. Dots and Applications off were restored through Settings, Settings and
+the two disposable terminals were closed, and transfer/input helpers removed.
+
+Existing Qt 6.12.0/6.12.1 build/runtime mismatch, QVariant IPC, portal-registration,
+bar-reload width warning and clipboard-watcher warning remain outside this batch.
+No package, permission, service, network or audio changes were made.
+
+Rollback: restore this backup's `source/` paths in the laptop checkout and
+`installed/` paths beneath the laptop home, remove the three added test files,
+then reload the laptop shell and Hyprland. The custom override directory remains
+unmanaged by deployment; no permanent override was installed.
+
+## Standalone key reference and personal groups — 2026-12-12
+
+Implemented in `/home/arsalan/eclipse` and deployed only to the SSH test laptop,
+running Hyprland 0.57.2 and Quickshell 0.3.2. The daily-use checkout and desktop
+were not changed. Focused source/installed backup:
+`~/.local/state/impasto/backups/batch27-20261212-123841/`.
+
+Final `./setup check` passed Python, Lua, Bash, JSON and TOML syntax.
+`lua tests/test_keymap.lua` passed migration/custom-precedence coverage.
+Focused unittest discovery passed `test_key_sheet.py` (one test, 0.848 seconds)
+and `test_panel_shortcuts.py` (one test, 3.880 seconds). The new test exercises
+the real ShortcutService, KeysPanel and KeysWindow with private state and a
+controlled bind provider: single-kind/mixed/empty lists, same-category separation,
+uncategorized personal binds, folded workspace digits, key/action search,
+unbound/switch exclusion, both surfaces' results, Escape clear/close, reopening
+and compositor-style visibility closure. It uses Qt offscreen so the desktop's
+physical focus/layout cannot interfere; live rendering was checked separately.
+
+Live screenshots showed grouped cards, Eclipse/Yours tabs, personal bindings,
+search filtering, search clearing and the retained island sheet. Two temporary
+custom binds exercised actual Super+Alt+F12/F11 input, including opening the
+window from an island panel. The window floated at 1240×820; resizing through
+Hyprland to 800×700 showed two columns. Settings → Keys → search `window`
+showed Keys in a window as unbound, and its assignment editor opened. No new
+profile binding was saved. The custom bind file and input helpers were removed,
+Settings/the reference windows closed, and `hyprctl configerrors` was empty.
+
+The first isolated run caught a nonexistent material helper, corrected to use
+SettingsWindow's existing material pattern. A live auto-reload during file
+transfer briefly reported KeysWindow unavailable before its file/registration
+arrived; the subsequent complete reload loaded successfully. Existing Qt build/
+runtime mismatch and QVariant IPC warnings remain outside this batch. No package,
+permission, service, network or audio changes were made.
+
+Rollback: restore this backup's `source/` and `installed/` paths, remove the new
+KeysWindow.qml and its two test files, then reload the laptop shell and Hyprland.
+
+## Optional Super tap and workspace-number reveal — 2026-12-12
+
+Implemented and deployed only in `/home/arsalan/eclipse` and the matching user
+configuration on SSH test laptop `192.168.2.82`. The daily-use checkout and live
+configuration were not changed. Focused source/installed backups are under
+`~/.local/state/impasto/backups/batch28-20261212-131720/`.
+
+Verification on the laptop, Quickshell 0.3.2:
+
+- `./setup check`: Python, Lua, Bash, JSON and TOML syntax passed.
+- `lua tests/test_keymap.lua`: migration and custom-key precedence passed.
+- Focused unittest discovery for `test_workspace_apps.py`,
+  `test_workspace_numbers.py` and `test_key_sheet.py`: one passing test each.
+  Workspace coverage additionally exercises disabled reveal, numbers while
+  held, selected-style preservation, release restoration, preview independence
+  and disabling reveal during a hold.
+- Reloaded laptop Hyprland and Quickshell; `hyprctl configerrors` was empty.
+- Viewed both new Settings rows. Disposable uinput key events exercised the
+  actual compositor shortcuts: disabled 120 ms bare tap did nothing; enabled
+  120 ms bare tap opened the launcher; 800 ms hold and 5 ms synthetic tap did
+  not; existing Super+Space still opened the launcher.
+- With the reveal option on, a screenshot during a 1.5-second Super hold showed
+  workspace numbers; after release the bar returned to dots. Settings previews
+  kept their individual styles. Both new options were returned to off.
+
+The runtime log still reports QVariant IPC warnings and a clipboard watcher
+warning. These paths were not modified in this batch. No package, service,
+network, authentication or audio configuration was changed.
+
+Rollback: restore this backup's `source/` and `installed/` paths, then reload
+the laptop shell and Hyprland. The two settings can also be disabled independently.
+
+## Top-edge bar reveal and input ownership — 2026-12-12
+
+Scope: SSH test laptop only, checkout `/home/arsalan/eclipse` and its installed
+Quickshell files. Daily-use workstation checkout and desktop were not deployed.
+Backup: `~/.local/state/impasto/backups/batch29-20261212-133822/`, with focused
+`source/` and `installed/` copies.
+
+- `./setup check`: Python, Lua, Bash, JSON and TOML syntax passed.
+- `test_fullscreen_bar.py`: passed on the laptop Wayland session. Exercises
+  fullscreen OSD stacking and interruption, reveal/retract state in all four
+  styles, zero reserved space during reveal, panel-close animation, island-only
+  readouts, manual zen, edge editing, lock, unpainted bars, fullscreen and restoring
+  normal reserved space. Lifecycle states are driven in the isolated QML harness;
+  this does not represent a physical lock or multi-monitor hardware test.
+- `test_fullscreen_state.py` and `test_workspace_apps.py`: passed.
+- Cold-restarted only the laptop Quickshell process after hot reload retained an
+  older Settings component. The fresh process displayed the new toggle without
+  the transient undefined-setting warning seen during sequential file deployment.
+- Actual laptop UI: enabled the toggle in Settings → Bar → Style → Shape.
+  Screenshots showed the resting bar hidden with the pointer away and visible
+  with the pointer at the top edge. Opening Control Centre kept the panel visible
+  with the pointer away. Returned the toggle to off and observed the normal bar.
+- `hyprctl configerrors`: empty. The live log still reports QVariant IPC warnings.
+  Quickshell also warns that it was built against Qt 6.12.0 while runtime Qt is
+  6.12.1; no package rebuild or upgrade was performed in this batch.
+
+Rollback: disable Hide until pointed at, or restore this backup's focused source
+and installed files and restart the laptop Quickshell process.
+
+## Optional wide media player — 2026-12-12
+
+Scope: SSH test laptop only, checkout `/home/arsalan/eclipse` and its installed
+Quickshell files. No deployment or source changes on the daily-use workstation.
+Backup: `~/.local/state/impasto/backups/batch30-20261212-141239/`, with focused
+`source/` and `installed/` copies. New files are the MediaPanel component and
+the `test_media_player.py` / `media_player.qml` regression fixtures.
+
+- `./setup check`: Python, Lua, Bash, JSON and TOML syntax passed.
+- `test_media_player.py`: passed against two real, isolated MPRIS D-Bus players
+  in the laptop Wayland session. Covers Card/Panel routing, paused-player choice,
+  Space play/pause, five-second arrow seeks, track-boundary seek clamping,
+  removed-player fallback, Escape, selection cleanup, balanced subscriptions,
+  idle polling, and visible lyrics-column width.
+- `test_media_cover.py`: passed with old/default and saved-circle preferences;
+  covers artwork pixels, missing/loading/broken/transparent sources, profile
+  switching, subscription lifetime, rotation, pause/resume, game-mode motion
+  suppression and upright rectangles. Guarded the fixture's timer against
+  nested phase execution during QtTest image grabs and event-loop waits.
+- `test_card_navigation.py` and `test_panel_shortcuts.py`: passed.
+- Actual laptop UI: opened Settings with Super+comma, selected Modules, changed
+  Media player → Design to Panel, and opened it from the bar's media chip.
+  Screenshot inspection caught and corrected a collapsed lyrics column.
+  The final panel showed cover fallback, transport, both player chips and the
+  lyrics status side by side. Clicking the second chip selected its paused
+  track, confirmed by `impasto media`. Restored Card through Settings.
+- Empty-player and populated-panel screenshots inspected. Temporary fixture
+  media supplied the tracks; no claim of audible playback or real-song timed
+  lyrics verification. Artwork motion was exercised by the pixel/UI harness.
+- `hyprctl configerrors`: empty. Successful shell reloads followed a transient
+  missing-component error during sequential file deployment. Existing QVariant
+  IPC and clipboard-watcher warnings remain. Quickshell still warns of its
+  Qt 6.12.0 build versus Qt 6.12.1 runtime; no package rebuild performed.
+
+Rollback: select Card, or restore this backup's focused source and installed
+files, remove the new component/fixtures listed above, and reload laptop
+Quickshell. Do not restore unrelated preferences or user content.
+
+## Scratchpad tiles in Overview — 2026-12-12
+
+Scope: SSH test laptop only, checkout `/home/arsalan/eclipse` and matching
+installed Quickshell files. Daily-use workstation checkout/live configuration
+were not changed. Focused source/installed backup:
+`~/.local/state/impasto/backups/batch31-20261212-144420/`.
+
+- `./setup check`: Python, Lua, Bash, JSON and TOML syntax passed.
+- Focused unittest discovery: `test_workspace_state.py`,
+  `test_workspace_apps.py`, `test_workspace_numbers.py`,
+  `test_fullscreen_state.py`, `test_fullscreen_bar.py`,
+  `test_launcher_actions.py`, `test_launcher_alphabet.py`,
+  `test_launcher_camera.py`, `test_capture_cli.py`, `test_capture_names.py`:
+  14 tests passed. State coverage includes special workspaces with missing and
+  negative IDs, unmapped-window exclusion, numbered-client isolation, title
+  changes containing commas, occupied named pads and the empty default target.
+- Actual laptop UI: inspected empty/default and occupied/named tile layouts.
+  Native uinput mouse motion dragged a disposable Kitty thumbnail onto the
+  default tile. `hyprctl clients -j` confirmed `special:scratchpad` and
+  `activeworkspace` remained workspace 1. The count changed to one.
+- Clicked the default tile to show and hide the overlay; monitor state confirmed
+  both transitions. A screenshot showed its accent outline while shown.
+  Moved the disposable window to a named special workspace, observed its tile,
+  clicked it and confirmed that named overlay was shown. Closed only the
+  disposable window; its named tile disappeared and the default count became zero.
+- Initial compositor-warp pointer motion did not start a Qt drag; native
+  relative mouse events exercised the real drag successfully, without a code
+  change. Reload/open first returned not-ready; opening after startup succeeded.
+- `hyprctl configerrors` reported unknown key
+  `plugin.dynamic_cursors.shake.enabled`. This batch does not modify compositor
+  configuration. Existing QVariant IPC and clipboard-watcher warnings remain.
+  No multi-monitor hardware test, package change or service change was performed.
+
+Rollback: restore this backup's focused source and installed files, then reload
+laptop Quickshell. Preserve unrelated preferences and user windows/content.
+
+## Retained upstream correction pass — 2026-12-13
+
+Environment: SSH test laptop only, checkout `/home/arsalan/eclipse`, accumulated
+uncommitted branch `upstream/small-backend-fixes`. Daily workstation untouched.
+
+After the final source edit, `./setup check` passed Python/Lua/Bash/JSON/TOML.
+28 tests passed across connection language, notification history/rules, Control
+Centre readouts/dragging, recent recordings, card navigation, key sheet, lock/idle,
+capture names/CLI, state feedback, media, weather units, wallpaper collection/search,
+tray icons, launcher actions and device-battery surfaces. Notification coverage
+includes restart identity/ID reuse, default action priority, exact sender lookup,
+focus-versus-launch and special workspaces. Open-list recording growth and live
+English/Spanish label/date changes were exercised. No whole-suite run.
+
+Focused deployment copied 70 Quickshell files. Installed backup:
+`/tmp/eclipse-residual-installed-ydNXI7/installed.tar` and `installed-paths.txt`.
+Source backups: `/tmp/eclipse-residual-parent-before`,
+`/tmp/eclipse-notification-originals-7gw7vZ`,
+`/tmp/eclipse-notification-discovery-originals-aqRKcb`.
+
+Visual private-state preview showed English/Spanish timer action, date/month/day
+names, notification history and arrangement editor. Hot reload retained the old
+Tr singleton and produced `Tr.date is not a function`; targeted Quickshell restart
+resolved it. Fresh installed Control Centre showed December/Sunday, normal cards
+and no translation-method errors in its log. One shell instance remained.
+`impasto status` responded; `hyprctl configerrors` was empty at this check.
+
+Qt 6.12.0 build versus 6.12.1 runtime and QVariant IPC warnings remain. Notification
+fallback uses isolated fixtures, not personal history. No physical multi-monitor,
+HDR, camera/peripheral hardware or real recording-playback acceptance in this pass.
+No package install, service change, full sync/install or compositor reload.
+
+Detailed walkthrough: `UPSTREAM-CHANGES.md`; pinned 91-commit classification:
+`UPSTREAM-COMMIT-AUDIT.md`. Historical evidence is labeled separately from this run.
+Rollback must restore only focused files and restart laptop Quickshell for the
+new singleton API; preserve preferences, user content and unrelated source edits.
+
+## Remaining runtime repairs — 2026-12-13
+
+Target remains SSH laptop `/home/arsalan/eclipse`; daily workstation untouched.
+
+Reproduced hover-source clearing in the real bar fixture before editing:
+`TypeError: Cannot read property 'width' of null`. IPC handlers also exported
+unsupported QVariant arrays. Moved private lookup arrays to enclosing Scope;
+placement now checks a snapshot of the current source, not a stale derived flag.
+The existing fullscreen lifecycle regression exercises source clearing/destruction
+and rejects TypeError/unsupported IPC properties. It now isolates runtime sockets
+and watcher ownership from the live shell.
+
+Controlled static 640x360 recording reproduced one H.264 packet, zero duration,
+and mpv exit 2/no playable data. Animation of the same region played normally.
+wf-recorder now receives supported `--no-damage`; wl-screenrec stays unchanged.
+After correction, 2.5 seconds of static capture produced 165 packets, 164 decoded
+frames, 2.7215 seconds and actual Wayland GPU mpv playback to EOF/exit 0.
+Extra static-scene capture/encoding is the explicit tradeoff. Existing recordings
+were preserved; synthetic windows/files/private state were removed.
+
+Rebuilt unchanged official Arch quickshell 0.3.2-1 recipe at packaging commit
+341378af3c7a59abd642842b61a2831f89220ae9 against installed Qt 6.12.1. Installed
+only reviewed quickshell package, no install scripts/hooks/config payload. Missing
+CLI11 build dependency was signed/verified and privately extracted, not installed.
+Evidence, unsigned artifact and original signed rollback package:
+`/home/arsalan/.cache/eclipse-quickshell-rebuild.z2uXNL/`.
+Artifact SHA-256: e5409bd99509deb0f777a0a4e6e7a14d20d3850a944860289bf5a10f6be9b113.
+`qs --private-check-compat` exit 0; private QML probe loaded/exited without ABI
+warning. No Qt upgrade/downgrade. Same package version means repository reinstalls
+can replace the locally rebuilt artifact.
+
+After final code edit and package repair, `./setup check` passed all five syntax
+categories. 13 focused tests passed across test_fullscreen_bar, test_capture_names,
+test_capture_cli, test_recent_recordings, test_connection_language,
+test_notification_history and test_notification_rules. No whole-suite run.
+
+Deployed Commands.qml, bar/Bar.qml, scripts/record.py only. Installed backup:
+`/home/arsalan/eclipse-runtime-installed-ep19Nw/`; source originals:
+`/tmp/eclipse-runtime-source-before-FPEALb/` and
+`/home/arsalan/eclipse-recording-backup-In7VcI/`.
+Restarted laptop Quickshell only. One shell instance remained; fresh live log
+showed Configuration Loaded without ABI, QVariant IPC or null-hover errors.
+Settled installed Control Centre rendered normally. Panel enumeration/open worked;
+invalid panel and task-state errors retained exact expected validation behavior.
+`hyprctl configerrors` empty. One healthy wl-paste watcher remained; historical
+watcher warning did not reproduce, so no retry policy was changed.
+
+Hardware: one eDP-1 output, no /dev/video devices, only ADP1 mains power supply.
+Camera, battery, HDR and physical multi-monitor acceptance unavailable. No claim
+that every prior crash had the Qt mismatch as its cause. No compositor restart,
+login change, unrelated package/service change, or daily-workstation deployment.

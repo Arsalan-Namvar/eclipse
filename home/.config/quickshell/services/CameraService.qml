@@ -218,6 +218,7 @@ Singleton {
     signal snapped(bool ok)
 
     readonly property Process snapper: Process {
+        environment: ({ IMPASTO_CAPTURE_SUFFIX: SettingsService.captureSuffix })
         command: [root.script, "snap"]
         stdout: StdioCollector {
             onStreamFinished: {

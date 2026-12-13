@@ -189,6 +189,21 @@ SettingsSection {
         }
 
         SettingGroup {
+            visible: root.filter === "" || "tap super launcher".includes(root.filter.trim().toLowerCase())
+            title: Tr.t("Super alone")
+
+            SettingRow {
+                label: Tr.t("Tap Super for the launcher")
+                reading: Tr.t("A short tap opens the launcher; holding it or using a shortcut does not")
+
+                ToggleSwitch {
+                    checked: SettingsService.superTapLauncher
+                    onToggled: checked => SettingsService.set("superTapLauncher", checked)
+                }
+            }
+        }
+
+        SettingGroup {
             visible: root.own.length > 0
 
             Repeater {

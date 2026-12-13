@@ -40,7 +40,7 @@ Item {
         const n = root.notification
         if (!n)
             return ""
-        return NotificationService.iconOf(n.appIcon || n.desktopEntry || "", n.appName ?? "")
+        return NotificationService.iconOf(n.appIcon || n.desktopEntry || "", n.appName ?? "", n.desktopEntry ?? "")
     }
 
     readonly property string picture: root.notification ? (root.notification.image ?? "") : ""
@@ -140,7 +140,7 @@ Item {
                     anchors.centerIn: parent
                     width: 14
                     height: 14
-                    source: photo.visible ? root.appIcon : ""
+                    source: photo.visible ? (NotificationService.siteIcon(root.notification?.body ?? "") || root.appIcon) : ""
                     asynchronous: true
                     sourceSize.width: 28
                     sourceSize.height: 28

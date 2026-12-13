@@ -472,6 +472,10 @@ deploy() {
 # that does not exist. The stamp marks the directory as the palette push's
 # to replace.
 seed() {
+    local status=0
+    python3 "$THEME_MANAGER" target-enabled nautilus || status=$?
+    if (( status == 3 )); then return 0; fi
+    (( status == 0 )) || return "$status"
     local icons=${XDG_DATA_HOME:-$HOME/.local/share}/icons/impasto
     if [[ ! -f $icons/index.theme ]]; then
         act mkdir -p "$icons"
@@ -1115,6 +1119,17 @@ soft() {
 applied() { [[ -f $APPLIED/$1 ]]; }
 stamp()   { if (( ! DRY )); then mkdir -p "$APPLIED"; touch "$APPLIED/$1"; fi; }
 
+# A disabled target is not an applied integration. Keep its stamp absent so
+# install/update retries after re-enabling it. Failures are also never stamped.
+palette_target() {
+    local status=0
+    python3 "$THEME_MANAGER" target-enabled "$1" || status=$?
+    if (( status == 3 )); then
+        say 'left alone — switched off in Settings › Appearance › Applications'
+    fi
+    return "$status"
+}
+
 # Spotify is patched again whenever an update of the player has put the
 # unpatched xpui.spa back.
 extras() {
@@ -1182,17 +1197,28 @@ verb_defaults() {
         act xdg-mime default "${words[0]}" "${words[@]:1}" || refuse 'xdg-mime failed' || return
         say "${words[0]}  ${words[*]:1}"
     done
-    act gsettings set org.gnome.desktop.interface color-scheme prefer-dark \
-        && act gsettings set org.gnome.desktop.interface icon-theme impasto \
-        || refuse 'gsettings failed' || return
-    # gsettings succeeds without saving anything when there is no session bus,
-    # so the value is read back.
-    if (( ! DRY )) && [[ $(gsettings get org.gnome.desktop.interface icon-theme) != "'impasto'" ]]; then
-        refuse 'the GTK settings did not persist: run it inside the session' || return
+    local target status skipped=0
+    for target in gtk nautilus; do
+        status=0
+        palette_target "$target" || status=$?
+        if (( status == 3 )); then skipped=1; continue; fi
+        (( status == 0 )) || refuse 'palette settings could not be read' || return
+        if [[ $target == gtk ]]; then
+            act gsettings set org.gnome.desktop.interface color-scheme prefer-dark \
+                || refuse 'gsettings failed' || return
+        else
+            act gsettings set org.gnome.desktop.interface icon-theme impasto \
+                || refuse 'gsettings failed' || return
+            # gsettings can succeed without persisting when there is no bus.
+            if (( ! DRY )) && [[ $(gsettings get org.gnome.desktop.interface icon-theme) != "'impasto'" ]]; then
+                refuse 'the GTK settings did not persist: run it inside the session' || return
+            fi
+        fi
+    done
+    if (( ! skipped )); then
+        stamp defaults
+        stamp app-defaults-v2
     fi
-    say 'dark GTK, impasto icons'
-    stamp defaults
-    stamp app-defaults-v2
 }
 
 # Shake-to-find magnifies the pointer, so it has to be a vector cursor. Fetches
@@ -1221,6 +1247,10 @@ verb_cursors() {
 # first patch selects the theme; after that the choice is spicetify's.
 verb_spotify() {
     section spotify
+    local status=0
+    palette_target spotify || status=$?
+    if (( status == 3 )); then return 0; fi
+    (( status == 0 )) || refuse 'palette settings could not be read' || return
     local config=${XDG_CONFIG_HOME:-$HOME/.config}
     command -v spicetify >/dev/null || refuse 'spicetify is not installed' || return
     [[ -f $config/spotify/prefs ]] \
@@ -1256,7 +1286,13 @@ verb_strata() {
     section strata
     command -v strata >/dev/null || refuse 'strata is not installed (package: strata-bin)' || return
     command -v xdg-mime >/dev/null || refuse 'xdg-utils is not installed' || return
-    act python3 "$THEME_MANAGER" prepare-strata || refuse 'Strata theme setup failed; close Strata and select an Eclipse palette first' || return
+    local status=0
+    act python3 "$THEME_MANAGER" prepare-strata || status=$?
+    if (( status == 3 )); then
+        say 'left alone — switched off in Settings › Appearance › Applications'
+        return 0
+    fi
+    (( status == 0 )) || refuse 'Strata theme setup failed; close Strata and select an Eclipse palette first' || return
     act strata --install-portal || refuse 'Strata portal setup failed; run inside the Hyprland session' || return
     act xdg-mime default io.github.lgse.Strata.desktop inode/directory || refuse 'folder association failed' || return
     act python3 "$REPO/home/.config/quickshell/scripts/app_integrations.py" file-manager \
@@ -1270,7 +1306,13 @@ verb_strata() {
 verb_telegram() {
     section telegram
     command -v Telegram >/dev/null || refuse 'Telegram is not installed (package: telegram-desktop)' || return
-    act python3 "$THEME_MANAGER" prepare-telegram || refuse 'theme generation failed' || return
+    local status=0
+    act python3 "$THEME_MANAGER" prepare-telegram || status=$?
+    if (( status == 3 )); then
+        say 'left alone — switched off in Settings › Appearance › Applications'
+        return 0
+    fi
+    (( status == 0 )) || refuse 'theme generation failed' || return
 }
 
 # Register the deployed package so plain `omp` discovers its sibling skills.

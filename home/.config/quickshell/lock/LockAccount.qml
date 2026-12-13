@@ -152,8 +152,8 @@ Item {
                 }
 
                 Text {
-                    text: LockService.faceReady ? "Face unlock or password"
-                                                : "Enter your password"
+                    text: LockService.faceReady ? Tr.t("Face unlock or password")
+                                                : Tr.t("Enter your password")
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeRegular
                     color: Theme.textMuted
@@ -167,12 +167,12 @@ Item {
 
                 anchors.left: picture.right
                 anchors.leftMargin: 18
-                anchors.right: send.left
-                anchors.rightMargin: 12
+                anchors.right: reveal.left
+                anchors.rightMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
                 opacity: root.typing ? 1 : 0
 
-                echoMode: TextInput.Password
+                echoMode: reveal.shown ? TextInput.Normal : TextInput.Password
                 passwordCharacter: "●"
                 passwordMaskDelay: 0
                 enabled: !LockService.authenticating && !LockService.leaving
@@ -203,6 +203,8 @@ Item {
 
                 // Typing clears the error, and reaches every screen.
                 onTextChanged: {
+                    if (field.text === "")
+                        reveal.shown = false
                     if (field.text !== LockService.typed)
                         LockService.typed = field.text
                     if (LockService.failed && field.text !== "")
@@ -225,6 +227,48 @@ Item {
                         return
                     event.accepted = !LockService.awake
                     LockService.rouse()
+                }
+            }
+
+            // Visibility is local to this screen, never shared with the typed
+            // password. Clearing, resting or authenticating hides it again.
+            Rectangle {
+                id: reveal
+                property bool shown: false
+                anchors.right: send.left
+                anchors.rightMargin: 4
+                anchors.verticalCenter: parent.verticalCenter
+                width: 36
+                height: 36
+                radius: width / 2
+                visible: root.typing
+                enabled: field.enabled && field.text !== ""
+                color: revealMouse.containsMouse ? Theme.islandSurfaceHover : "transparent"
+
+                Connections {
+                    target: LockService
+                    function onAwakeChanged(): void { if (!LockService.awake) reveal.shown = false }
+                    function onAuthenticatingChanged(): void { if (LockService.authenticating) reveal.shown = false }
+                    function onLeavingChanged(): void { if (LockService.leaving) reveal.shown = false }
+                }
+
+                Text {
+                    anchors.centerIn: parent
+                    text: reveal.shown ? "󰈉" : "󰈈"
+                    font.family: Theme.fontMono
+                    font.pixelSize: Theme.fontSizeLarge
+                    color: Theme.textMuted
+                }
+
+                MouseArea {
+                    id: revealMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        reveal.shown = !reveal.shown
+                        field.forceActiveFocus()
+                    }
                 }
             }
 
@@ -301,16 +345,11 @@ Item {
 
     // ── MESSAGE ─────────────────────────────────────────────────────────────
 
-    Text {
+    Column {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: holder.bottom
         anchors.topMargin: 14
-        text: LockService.message
-        visible: text !== ""
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSizeSmall
-        font.weight: Font.DemiBold
-        color: Theme.indicatorBad
+        spacing: 4
 
         layer.enabled: true
         layer.effect: MultiEffect {
@@ -318,6 +357,25 @@ Item {
             shadowBlur: 0.8
             shadowOpacity: 0.7
             shadowColor: Theme.island
+        }
+
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: KeyboardService.capsLock ? Tr.t("Caps Lock is on") : Tr.t(LockService.message)
+            visible: text !== ""
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeSmall
+            font.weight: Font.DemiBold
+            color: KeyboardService.capsLock ? Theme.indicatorWarn : Theme.indicatorBad
+        }
+
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: `󰌌  ${KeyboardService.layout}`
+            visible: KeyboardService.codes.length > 1 && KeyboardService.layout !== ""
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeSmall
+            color: Theme.text
         }
     }
 }

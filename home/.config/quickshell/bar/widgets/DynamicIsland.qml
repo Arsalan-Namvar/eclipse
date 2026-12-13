@@ -93,6 +93,8 @@ Rectangle {
         sound:      { width: AudioService.panelWidth, height: AudioService.panelHeight },
         microphone: { width: AudioService.panelWidth, height: AudioService.microphoneHeight },
         nightlight: { width: SunsetService.panelWidth, height: SunsetService.panelHeight },
+        power:      { width: SystemService.panelWidth, height: SystemService.panelHeight },
+        record:     { width: RecorderService.panelWidth, height: RecorderService.panelHeight },
         brightness: { width: BrightnessService.panelWidth, height: BrightnessService.panelHeight },
         bluetooth:  { width: 420,  height: 500 },
         session:    { width: 720,  height: 180 },
@@ -103,6 +105,7 @@ Rectangle {
         servers:    { width: ServersService.panelWidth, height: ServersService.panelHeight },
         screentime: { width: 940,  height: 614 },
         camera:     { width: CameraService.panelWidth, height: CameraService.panelHeight },
+        player:     { width: 980, height: 330 },
         omp:        { width: OmpService.panelWidth, height: OmpService.panelHeight },
         // Declared by their services, which the panels read back for layout.
         notes:      { width: NotesService.panelWidth, height: NotesService.panelHeight },
@@ -113,7 +116,8 @@ Rectangle {
         module:     root.moduleSize,
         // A tray item's menu, a row per entry.
         tray:       { width: TrayService.menuWidth, height: TrayService.menuHeight },
-        overview:   { width: 1560, height: 72 + root.overviewRows * 190 }
+        overview:   { width: 1560, height: 82 + root.overviewRows * 190
+            + Math.ceil(HyprlandService.scratchpads.length / Math.min(5, HyprlandService.maximum)) * 58 }
     })
 
     // One panel under two names (its two strips), so switching between them
@@ -171,6 +175,8 @@ Rectangle {
         sound: soundDetail,
         microphone: microphoneDetail,
         nightlight: nightLightDetail,
+        power: powerDetail,
+        record: recordDetail,
         brightness: brightnessDetail,
         bluetooth: bluetoothDetail,
         stats: statsPanel,
@@ -181,6 +187,7 @@ Rectangle {
         servers: serversPanel,
         screentime: screenTimePanel,
         camera: cameraPanel,
+        player: mediaPanel,
         omp: ompPanel,
         notes: notesPanel,
         board: boardPanel,
@@ -191,6 +198,11 @@ Rectangle {
     })
 
     function open(panel: string): void {
+        // These cards share the same detail as their bar modules.
+        if (panel === "media" || panel === "weather") {
+            ModuleService.activate(panel)
+            return
+        }
         islandState.open(panel)
     }
 
@@ -603,6 +615,19 @@ Rectangle {
     }
 
     Component {
+        id: powerDetail
+        PowerDetail { onBack: root.open("controls") }
+    }
+
+    Component {
+        id: recordDetail
+        RecordDetail {
+            onBack: root.open("controls")
+            onDone: root.close()
+        }
+    }
+
+    Component {
         id: bluetoothDetail
         BluetoothDetail { onBack: root.open("controls") }
     }
@@ -650,6 +675,11 @@ Rectangle {
     Component {
         id: cameraPanel
         CameraPanel { onClosed: root.close() }
+    }
+
+    Component {
+        id: mediaPanel
+        MediaPanel { onClosed: root.close() }
     }
 
 

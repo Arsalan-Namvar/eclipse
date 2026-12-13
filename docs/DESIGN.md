@@ -12,9 +12,10 @@
 - **Upstream:** https://github.com/andreumassanet/impasto
 - **Observed starting commit:** `1a2ce200f4494aca9b5d3e17ea00f807c6086231`
   (`fix(repo): settle what the 0.6.0 review found`).
-- **Test target:** a separate laptop already running Arch Linux and Impasto.
-  The owner accepts breakage or reinstalling it. Connection details and the
-  deployment method have not been established.
+- **Development and test target:** the separate laptop, now freshly installed
+  with Eclipse. Develop, check and test there over SSH; its checkout is
+  `~/eclipse`. The daily-use machine also runs Eclipse and is not a development
+  or deployment target. Confirm the laptop identity before each connection.
 - **Reported greeter:** the owner installed Ly on the test laptop before
   Impasto. Installing Impasto did not change that greeter. The owner has since
   tested Plymouth/the splash and reports heavy Impasto/oil-painting branding.
@@ -29,6 +30,163 @@ keyboard map in `KEYBINDINGS.md`. Feature review is complete and the consolidate
 scope has been implemented in the checkout. Runtime acceptance is not complete;
 see the implementation checkpoint below. Earlier feature-review descriptions
 record the original inspection/decision context, not current implementation status.
+
+## Accepted upstream backend fixes
+
+Integrate small fixes independently rather than merging Impasto wholesale.
+The first batch retains the existing launcher, lyrics and weather interfaces:
+
+- Desktop entries with repeated keys remain in the launcher; the last value
+  wins, matching GLib (`8442cc0`). XDG application precedence is unchanged.
+- Video-title lyrics lookup also asks for the credited artist and song without
+  a featuring credit. Plain lyrics refresh after one day and remain available
+  through a miss or service failure; versioned cache keys retry older lookups
+  once (`c7eb551`). Timed and instrumental cache entries remain reusable.
+- Current weather uses local observation time against sunrise and sunset for
+  its day/night icon. Missing or unparseable sun times retain the day fallback;
+  forecast blocks are unchanged (`b2cff48`).
+
+The next batch keeps the launcher height bounded while allowing every matching
+application to be reached by scrolling or keyboard navigation (`d9b67b4`).
+Camera gesture recognition uses a single busy worker in VIDEO mode instead of
+MediaPipe's frame-retaining LIVE_STREAM path (`d983b0a`). The virtual camera
+defaults to off; explicitly saved on/off preferences are preserved (`311b808`).
+These are fixes to the existing camera feature, not approval to install its
+dependencies, enable it, or claim hardware/memory verification without a camera.
+
+Fullscreen entry and exit refresh the client list immediately through the
+existing debounce (`75c810f`), so retained edge notes and spectrum can follow
+fullscreen coverage without a focus or workspace change. Capture commands use
+the shell selected by `QS_CONFIG_NAME`, including named configuration folders
+under `XDG_CONFIG_HOME` (`fe7df9a`); an unset or empty name keeps the default path.
+A missing named capture script is an error, not a fallback to another shell.
+
+Overview previews restart their capture after a window resizes and retain the
+last frame during recovery (`d2e65de`). Initial captures retry a bounded number
+of times; windows without a frame show their application icon instead of an
+unexplained black thumbnail. Tray icons keep themed and application-provided
+images separate (`048834a`), using the application's image while the themed
+image is missing or loading, without a source/status binding loop.
+
+Saved custom shortcuts take precedence over colliding defaults even in a
+current-version profile (`c4753e5`), using Eclipse's existing shared keymap
+resolution rather than a second binding filter. Explicit saved assignments and
+unbindings remain intact. Reload-only workspace preservation (`6a2af7f`) is
+already covered by Eclipse's narrower stranded-workspace recovery.
+
+Disable Hyprland's automatic fullscreen HDR switching (`b7ba8ee`) to avoid
+display-mode changes for SDR content. Explicit HDR monitor configuration is
+unchanged; verifying the HDR-panel blackout requires an HDR-capable display.
+
+Notification popup timeout leaves a listed notification open so its history
+entry can still invoke the application's default action (`b42b7f3`). Transient
+notifications still expire; explicit dismissal, removal and history eviction
+still close notifications. This does not add upstream's dock-dependent reopening
+of closed applications or change picture persistence.
+
+Volume and brightness readouts rise above fullscreen applications (`6ac7c27`),
+with clock and side capsules hidden. The readout retains its layer through its
+exit animation; notifications and ordinary panels do not inherit that priority
+(`76a1a4f`). Authentication remains above fullscreen. Uses the retained desktop
+coverage model, without restoring the dock or changing saved bar visibility.
+The initial client query also runs without edge widgets, so coverage is correct
+when the shell starts or reloads while an application is already fullscreen.
+
+Sound now lists microphone choices below outputs (`b899690`), retaining the
+separate microphone level page. Its height includes the input rows; no input
+section is shown without microphones. Input discovery uses PipeWire's node
+type, available before tracking, so non-default microphones can be discovered
+without requiring their not-yet-loaded properties.
+
+Control-centre media and weather cards open their existing island details
+(`eb03fd9`). Click the media cover, not the playback controls; click the weather
+card once a reading is available. Unavailable weather leaves the control centre
+open. Disabled cards do not navigate while editing. These entry points reuse the
+bar modules' detail routing rather than introducing separate panels.
+
+Power profiles are selectable from the battery detail and the Power tile's
+expanded page (`d2a02f4`, `9f53c06`, `d555d24`). Both follow the daemon's current
+profile, and Performance is offered only where supported. The tile is resting
+on Balanced; pressing it switches to the last selected non-balanced profile,
+Saver initially, or back to Balanced. That choice stays with the machine rather
+than a visual profile. Unavailable daemon controls do not pretend to work.
+
+The launcher offers plain arithmetic ahead of applications (`3050435`), without
+treating a bare number or name as a sum. Explicit calculator mode remains.
+Fallback rows after application matches open an address, search the web, run a
+command, or run it in a terminal that stays open (`9c1fa48`, `f9754eb`). Nothing
+executes merely by typing; choosing a command row executes it immediately.
+Settings > Launcher > Results retains arithmetic and fallback opt-outs and the
+search-address setting. Existing saved choices are preserved.
+
+Capture file names can use the time with the existing `_impasto` suffix (the
+default) or the time alone (`f978880`). Settings > Modules > Captures applies to
+screenshots, editor saves, recordings, and camera photos on the next capture.
+The standalone capture CLI asks the running shell for the live preference while
+remaining usable without it. Internal identifiers and existing files are not
+renamed.
+
+Weather units are selectable in Settings > Modules > Weather (`2e32aa1`):
+Celsius remains the default; Fahrenheit changes current, feels-like, daily and
+hourly temperatures together. Requests refresh when units change, including a
+change during an in-flight request. Existing day/night icons and location choice
+remain unchanged.
+
+Upstream Bluetooth pairing/forgetting (`a0a654f`) is intentionally not imported:
+the accepted bluetui ownership and paired-device quick controls remain in force.
+
+The Record tile's chevron opens the four newest recordings, with their dates
+and sizes, and their folder (`81a2c85`). Selecting a recording opens it in the
+default player; the main tile retains its start/stop action. Both timestamp-only
+and `_impasto` names remain visible regardless of the current naming preference.
+The list follows changes in the configured recording directory, including removals
+and changing file sizes. An empty destination shows “Nothing recorded yet”;
+opening its folder or making the first recording creates it and enables live
+updates. Existing recordings appear when the shell starts. The desktop session's
+configured destination is authoritative; it can differ from an SSH shell's.
+
+Settings > Bar > Layout > Tray can hide individual application icons (`84a5d56`).
+Hidden applications keep running and remain listed in Settings so they can be
+shown again. Visibility is remembered by the application's tray identifier;
+passive items retain their existing hidden behavior.
+
+Network speed is an optional bar module (`9acc819`), placed through Settings >
+Bar > Layout without changing saved layouts. It reuses the resident stats sampler
+for aggregate non-loopback download/upload rates and their recent history.
+Byte totals describe the current interfaces, not guaranteed lifetime totals since
+boot. The route and address row describes the selected IPv4 default route, not
+the scope of the aggregate counters; unavailable IPv4 information is explicit.
+
+The appearance picker's static and animated wallpaper pages accept name search
+(`ca56899`), retaining Eclipse's separate palette page. Typing filters without
+applying a wallpaper; arrows browse matches and Enter applies a valid match.
+Escape clears a search before closing the picker. Changing pages clears the
+search, and palette navigation remains separate. No collection folders or
+favourites are introduced by this batch.
+
+The launcher's alphabetical empty-query application list gains a letter index
+when it overflows the visible rows (`824dca1`). Selecting a letter moves the
+existing selection to that group; Enter still launches only the selected app.
+Names sort without case or accent distinctions. Search results, other modes,
+short lists and By use order do not show the index. Saved order and row-count
+preferences are unchanged.
+
+Settings > Modules > Media cover > Shape selects a rounded rectangle (the
+existing default) or circle (`e671e3b`) across the control centre, resting
+island, summary, media detail and lyrics. Shared artwork rendering retains
+transparent covers and missing-image fallbacks. Playback, media navigation and
+the spectrum are unchanged; this does not add a wide media layout.
+
+Keyboard layout is an optional bar module (`b95a07b`), added through Settings >
+Bar > Layout without changing saved layouts. It follows Hyprland's main
+keyboard and lists that keyboard's configured layouts; selecting one switches
+the live layout, without rewriting the machine's input configuration.
+
+Settings > Bar > Workspaces > Workspace numbers chooses From 1 (the existing
+screen-local default) or Real workspace IDs (`34fa52c`). This is display only:
+workspace ownership, keyboard shortcuts and window placement do not change.
+The choice belongs to the machine, not a visual profile, and is only relevant
+with one set of workspaces per screen.
 
 ## Architecture decision records
 
@@ -2502,4 +2660,488 @@ requests. These actions do not pair, trust or forget devices. New pairing,
 discovery, trust/untrust, rename and removal stay in bluetui. The panel must not
 change discovery or pairability, avoiding interference with the manager's agent.
 No custom/native pairing orchestration, key store or fallback is retained.
+
+## Keyboard layout card and workspace number display — 2026-12-09
+
+The upstream-integration batch adds an optional Keyboard module to Settings >
+Bar > Layout. Its chip and card follow Hyprland's main keyboard, not an arbitrary
+secondary device. The card lists configured XKB layouts/variants and switches
+the selected group through the compositor; failures are visible and selection
+follows confirmed compositor state. Main-device arrival, layout events, reload
+and input hotplug refresh discovery without continuous device polling. Missing
+main devices make the module unavailable. Existing bar layouts are preserved.
+
+Settings > Bar > Workspaces adds Workspace numbers: Per screen (the existing
+default) or Real. This changes presentation only: workspace routing, bindings,
+focus, occupancy and window placement remain unchanged. The preference persists
+on the machine but is excluded from profile export/import/reset. Shared
+workspace mode always shows real numbers and explains why the choice is locked.
+Number, Roman, Kanji and Greek indicators use the selected numbering policy.
+
+Implemented and deployed on the SSH test laptop only. Live card switching
+between English (US) and Persian (Windows) succeeded; the original US layout,
+bar module placement and Per screen preference were restored. Multi-monitor
+numbering has isolated QML coverage, not physical multi-monitor verification.
+
+
+## Resting music and bar hover cards — 2026-12-10
+
+The upstream-integration batch adds two optional choices, preserving current
+defaults. Settings > Island > Music on the resting island switches moving audio
+bars to a still music note. Removing that spectrum releases its analyser
+subscription; edge spectra and other consumers retain their own subscriptions.
+The existing activity policy removes resting music when playback pauses.
+
+Settings > Bar > Layout > Figure > On hover enables the new On hover choice:
+Inline keeps the existing widening chip; Pill shows its translated name/value
+below the bar after a short dwell, without shifting adjacent chips. Buttons
+have no value card. Cards belong to their source screen, stay within its width,
+and hide while the island is expanded. Long values are elided. Switching modes,
+clicking, leaving or removing a chip clears its card; another chip's card cannot
+be cleared by the old owner. Grouped/spread use a detached pill; island/bezel
+join it to the band. Both choices use existing settings persistence and search.
+
+Implemented and deployed on the SSH test laptop only. Existing bar preferences
+were restored after exercising the new controls. No daily-use desktop changes.
+
+## Temporary keep-awake and wallpaper lock — 2026-12-10
+
+The upstream-integration batch adds Keep awake to the control-centre toggle
+catalogue. It temporarily disables automatic idle lock, screen-off and suspend,
+wakes an idle-darkened screen, and leaves configured timeouts unchanged. Manual
+lock and session actions remain available. The switch is not persisted; a new
+shell session resumes the configured idle policy. Custom tile lists are preserved;
+the tile can be added through the existing Toggles editor.
+
+Settings > Session > Lock screen > Background adds The wallpaper alongside
+The cover and The desktop, whether music controls are enabled or not. Wallpaper
+mode latches the current wallpaper and engages the lock without taking a desktop
+screenshot. Loading or missing images leave the opaque lock base, never open
+windows. Large images decode asynchronously at the output size. Existing
+cover/desktop choices and authentication remain unchanged. Background previews
+distinguish the desktop's windows from the bare wallpaper. Existing defaults stay.
+
+Implementation and scoped deployment are limited to the SSH test laptop.
+
+## Lock keyboard feedback and password visibility — 2026-12-10
+
+The upstream-integration batch adds a Caps Lock warning beneath the password
+pill and the active keyboard layout when multiple layouts are configured.
+The warning takes priority over an authentication error. The main keyboard is
+read through the existing keyboard service once per second while locked; no
+second reader or unlocked polling loop is introduced. Missing or invalid device
+reports clear feedback rather than falling back to an unrelated keyboard.
+
+An eye beside the password reveals or hides it on that lock surface only.
+Other screens remain masked. Clearing the field, resting the lock, beginning
+authentication or leaving the lock hides it again. New entries start masked.
+Authentication and the login greeter are otherwise unchanged. Implementation
+and scoped deployment are limited to the SSH test laptop.
+
+## Number-key quick controls and session navigation — 2026-12-10
+
+Adapted upstream `52e291d` to Eclipse's existing Wi-Fi, Bluetooth, sound and
+session panels on the SSH test laptop only. Digits 1–9 act on the corresponding
+Wi-Fi network, saved Bluetooth device or audio output in current list order.
+Sound input selection remains independent. Missing rows, modified shortcuts and
+held-key repeats do not trigger actions. Bluetooth retains existing service
+guards; Wi-Fi pointer/keyboard actions share radio and in-flight-work guards.
+
+Selecting an unknown secured network opens and focuses its password field;
+digits then type into it instead of selecting other networks. Enter submits,
+Escape cancels, and closing the editor clears its text and returns panel focus.
+
+The session menu adds Tab/Shift+Tab navigation and digits 1–5 for Lock, Suspend,
+Log out, Restart and Shut down. Destructive actions still require a second
+activation within three seconds. Switching selection clears the previous
+confirmation, including pointer movement; holding a number cannot confirm it.
+Each panel shows a shortcut hint. No daily-use installation changes.
+
+## Control-centre readouts and tile click targets — 2026-12-10
+
+Adapted the optional readouts and split tile clicks from upstream `83a7957`
+without migrating Eclipse's existing left/right top-button arrangement.
+Settings > Control Centre > Clicks, the clock and the battery adds Menu on the
+label and Time in the top row; Battery in the top row is offered when a battery
+is available. All three default off and persist through the existing settings.
+
+When Menu on the label is enabled, a menu-capable tile's icon toggles its state
+and the rest opens its menu. Without it, the existing body-toggle/chevron-menu
+behavior remains. Tiles without menus still toggle normally. Readouts occupy
+a separate line above the existing buttons, follow the bar's clock format and
+seconds choice, and hide while arranging. An unavailable battery is not shown.
+Empty rows do not retain blank space.
+
+Implemented and deployed on the SSH test laptop only. Live pointer checks
+confirmed Wi-Fi label navigation without disconnection and microphone-icon
+muting; microphone and preferences were restored afterward. The laptop reports
+no battery, so physical battery verification is unavailable. Isolated QML
+coverage exercises percentage display, battery removal/return, clock seconds,
+empty/readout-only rows, editor visibility and tile click routing. No daily-use
+installation changes.
+
+## Weather icon styles and automatic-location clock fallback — 2026-12-10
+
+Settings → Modules → Weather → Icons now offers **The theme's** (the existing
+palette-coloured glyphs, retained as the default) and **In colour** (KDE Breeze
+weather artwork). The choice applies to weather on the bar, island glance,
+control-centre card and current/hourly detail panel. Artwork is used only after
+its image loads; absent artwork or older reports retain the glyph instead of
+leaving a blank slot. No new icon-package installation is required by this batch.
+
+Day/night selection still prefers the observation's local time and sunrise/sunset.
+If the observation time is missing or malformed, an empty Location may use the
+computer's clock. An explicit city must not use that clock: it may be in another
+time zone. Missing or invalid sun times retain the existing daytime fallback.
+
+Implemented and visually exercised on the SSH test laptop only. The theme's
+icons remain selected after verification. Adding the new QML component required
+a shell process restart after live reload failed to discover its type; a fresh
+process loaded successfully. No daily-use installation changes.
+
+## Per-application notifications and retained pictures — 2026-12-10
+
+Settings → Island → Notifications → Per application adapts upstream `c5e8fe1`:
+Default retains ordinary delivery, Mute closes new notifications without showing
+or keeping them, Silent keeps history without a popup, and Popup only shows
+without history. Explicit Mute/Silent rules also apply to critical notifications;
+Default still lets critical notifications bypass Do not disturb. Popup only
+respects Do not disturb. Transient messages never enter history. Rules affect
+new messages, not existing entries, and belong to the machine rather than visual
+profiles. Senders seen this session remain selectable even after clearing history;
+saved rules remain listed after restart. An app must notify before its default
+row is discovered.
+
+The file-picture portion of upstream `b42b7f3` now copies sender-owned temporary
+images and icon files into notification history storage before they disappear.
+Copies survive shell restart and are removed with their entries. Non-file image
+providers retain their existing handling; missing/unreadable files fall back to
+their original source. No dock, closed-application reopening or sender badge is
+introduced. Popup timer cleanup is idempotent when timeout and notification
+closure both run, including closing a history entry after its popup has ended.
+
+Implemented and visually checked on the SSH test laptop only. Notification rules
+were restored to Default, disposable entries cleared, and copied-picture cleanup
+confirmed. No daily-use installation changes.
+
+## Transient system-state feedback — 2026-12-10
+
+Settings → Island → Notifications → Changes of state chooses On the island,
+As a notification, or Off. The choice is machine-local, not a visual-profile
+setting. Notification mode sends short transient messages for state changes;
+continuous volume, brightness and battery readouts stay on the island. Off
+hides both. Transient messages respect notification policy and Do not disturb
+and do not enter history. The island can still confirm a Do not disturb change.
+
+Feedback covers microphone mute/live, default input/output device changes,
+Wi-Fi/Bluetooth and combined airplane-mode changes, Keep awake, Do not disturb,
+Night light and actual Caps Lock transitions. Startup does not announce initial
+state. Changing input devices does not misreport the new device's mute state as
+a mute action. Caps Lock uses a non-consuming shortcut and refreshes keyboard
+state before announcing; it is silent while locked. The laptop's Caps-to-layout
+mapping remains unchanged and is not reported as Caps Lock when casing did not
+change. Existing audio-switch suppression remains in force.
+
+Implemented and visually checked on the SSH test laptop only. Radio coalescing
+and device replacement were exercised in isolated component fixtures, not by
+disconnecting the SSH link or attaching additional audio hardware.
+
+To try it, select a delivery mode at the settings path above, then toggle the
+microphone, Keep awake, Do not disturb or Night light in Control Centre. In
+notification mode, use a microphone or Night light toggle with Do not disturb
+off. Volume/brightness keys still use the island. Off suppresses feedback;
+normal controls continue working. A Caps-to-layout mapping must be changed
+deliberately before Caps Lock can toggle casing; this batch does not change it.
+
+## Optional playback amplification — 2026-12-10
+
+Settings → Control Centre → Sound → Volume above 100 % enables a 150% ceiling
+for output and application playback volume. It defaults off, retaining 100%.
+The sound panel, bar sound card, Control Centre slider, volume-up key and
+`impasto volume set` use the same ceiling. Card mouse-wheel adjustment respects
+the selected range. Microphones and application recording streams stay capped
+at 100%. The choice belongs to the machine and is not changed by visual profiles.
+Turning it off limits subsequent adjustments; it does not automatically change
+existing PipeWire levels. Amplification can clip or distort sound.
+
+To try it, enable the switch and run `impasto open sound`, then move the output
+slider above 100%. Volume-up stops at 150%; `impasto volume set 150` is accepted
+while 151 is rejected. With the switch off, 101 is rejected. Lower the playback
+volume before unmuting or beginning playback.
+
+Implemented and visually checked on the SSH test laptop only. Live output and
+volume-key limits were exercised with output muted. Application-playback and
+recording boundaries and slider/wheel input were exercised in isolated QML
+coverage, not with a live application stream. Amplification was left off and
+the original output volume restored. No daily-use installation changes.
+
+## Optional panel and notification shortcuts — 2026-12-12
+
+Adapt upstream `851af8a` to Eclipse's retained panels. Settings → Keys now offers
+Open the media panel, Open Wi-Fi, Open Bluetooth, Open sound, and Dismiss the
+notification. All start unbound, so existing shortcuts and profile customizations
+keep their keys. Assign a combination in Settings → Keys to use an action.
+
+Wi-Fi, Bluetooth and Sound toggle their existing separate island panels, without
+changing radios, connections or audio levels. Media toggles the existing player
+detail, including lyrics when available; without a player it does nothing.
+Dismiss closes the current island notification and tells its sender it was
+dismissed, retaining any history entry. With no popup it does nothing; an open
+panel is not closed. No merged connections panel or desktop-widget controls
+are reintroduced.
+
+## Active-workspace application icons and personal Hyprland overrides — 2026-12-12
+
+Adapt upstream `4e43ee6` without its dock dependency. Settings → Bar → Workspaces
+→ Applications optionally adds up to four distinct application icons after the
+active workspace's mark. It defaults off and works with all seven mark styles.
+Multiple windows of the same application share one icon; an empty workspace has
+none. Icons use desktop-entry matching and the existing application icon theme.
+Workspace clicks, routing and numbering are unchanged.
+
+Adapt upstream `70b2acf`: `~/.config/hypr/custom/<module>.lua`, when present,
+loads immediately after `modules/<module>.lua`. Supported module names are
+monitors, autostart, env, look, animations, input, keybinds and windowrules.
+Nothing is installed into custom/. For example, put
+`hl.config({ input = { repeat_rate = 30 } })` in `custom/input.lua`, then run
+`hyprctl reload`. Remove that override and reload to return to the shipped value.
+Shell-managed settings can still reassert their own compositor policy; this is
+not a second settings system. No override files are created by default.
+
+Implementation and deployment are scoped to the SSH test laptop; the daily-use
+checkout and installation are not changed.
+
+## Standalone key reference and personal binding groups — 2026-12-12
+
+Adapt upstream `ec90dbd` and `10d752e` to the retained Eclipse key reference.
+Settings → Keys offers Keys in a window, initially unbound in both keymaps.
+Assign a free combination to open a floating, resizable Keys window with grouped
+cards. Search accepts action/category words and key names. Escape clears a search;
+a second Escape closes the window. The existing island Keys panel remains.
+
+Both surfaces share the same grouped search and optionally show Eclipse/Yours
+tabs when both description formats occur. Shipped `Category · Action` descriptions
+appear under Eclipse; personal `Category: Action` descriptions retain their category
+under Yours, and uncategorized descriptions appear under Other. This separator
+convention is a presentation heuristic, not authoritative binding ownership.
+With only one kind of binding, tabs are hidden and all bindings remain visible.
+The new window follows the existing shell material policy, not app-window opacity.
+
+Implementation and deployment remain scoped to the SSH test laptop only.
+
+## Optional Super tap and workspace-number reveal — 2026-12-12
+
+Adapt upstream `cbc3699` and `8f94264` without changing Eclipse's modifier map.
+Settings → Keys → The shell's own → Super alone offers Tap Super for the launcher.
+A bare left-Super tap lasting 40–599 ms toggles the launcher; a long hold,
+near-instant synthetic press, or chord does not. Existing launcher shortcuts stay.
+Settings → Bar → Workspaces → Numbers while Super is held temporarily shows
+Arabic workspace numbers while left Super is down, then restores the selected
+style. Style previews remain unchanged. Both settings default off and follow
+the active profile. The observer bind does not consume Super shortcuts.
+
+Implementation and deployment remain scoped to the SSH test laptop only.
+
+## Top-edge bar reveal and input ownership — 2026-12-12
+
+Adapt upstream `b2be146`: Settings → Bar → Style → Hide until pointed at
+defaults off. With it on, resting bar content hides; the top three pixels
+reveal it after 60 ms, and leaving retracts it after 300 ms. An open panel keeps
+it visible. Notifications and readouts retain the existing island-only behavior.
+Manual zen, fullscreen, lock and edge editing do not expose a reveal strip.
+Non-bezel styles take input only over visible content and the reveal strip,
+leaving gaps usable. The hidden bar releases its reserved space; revealing does
+not resize tiled windows. Existing fullscreen readout stacking is preserved.
+
+Implementation and deployment remain scoped to the SSH test laptop only.
+
+## Optional wide media player — 2026-12-12
+
+Adapt upstream `c7d34f1`: Settings → Modules → Media player → Design selects
+Card (existing default) or Panel. Media entry points share this choice; the
+explicit `player` IPC panel also opens the wide player. Cover, transport and
+lyrics sit side by side. Space toggles playback, Left/Right seek five seconds,
+and Escape closes it. Multiple MPRIS players appear as selectable chips; the
+choice lasts until the panel closes, with fallback if that player disappears.
+Round artwork rotates while playing and animations are enabled, pausing with
+playback. Existing rectangle and missing-artwork treatment remain unchanged.
+Position is polled every 250 ms only with visible subscribers, playing and a
+known duration; opening the panel uses the lyrics service's existing balanced
+position subscription rather than a redundant second one. Lyrics remain subject
+to the existing lookup preference. Valid long recordings retain their duration;
+the upstream one-day duration cutoff is not adopted.
+
+Source, deployment and runtime verification remain scoped to the test laptop.
+
+## Scratchpad tiles in Overview — 2026-12-12
+
+Adapt the scratchpad portion of upstream Overview: a separate row shows the
+default scratchpad, including when empty, plus occupied named special workspaces.
+Tiles show window counts and mark shown overlays. Click a tile to show/hide it;
+drag a numbered-workspace window onto a tile to move it silently. Numbered
+workspace navigation and its client consumers remain isolated from overlays.
+Use the existing Hyprland Lua dispatch API, not the nonexistent upstream
+scratchpad script. Named-scratchpad settings/keybindings are not introduced.
+Implementation and deployment remain scoped to the SSH test laptop only.
+
+## Nested wallpaper collections — 2026-12-12
+
+Adapt upstream `a24507c` collection discovery and folder browsing. Static images
+and animated videos are discovered throughout visible collection subfolders,
+including directory symlinks visited once to avoid cycles. Hidden files/folders
+are excluded. Existing `animated/` placement continues to work; videos may now
+live elsewhere under the wallpaper collection too.
+
+Retain Eclipse's separate static, animated and palette pages and existing name
+search. Folder tiles open with Enter/click; `..` or Backspace returns to the
+parent. Searching spans the current media page's entire collection rather than
+only the browsed folder. Applying still requires explicit activation. No
+favourites page or upstream replacement of Eclipse's palette navigation is
+introduced. Source and deployment remain scoped to the SSH test laptop only.
+
+## Connected-device battery module — 2026-12-12
+
+Adapt upstream `1ba7c03` for the retained bar only. Settings → Bar → Layout
+offers Devices, leaving saved layouts unchanged. When placed, each connected
+Bluetooth device reporting a battery or present UPower peripheral contributes
+a chip with its name/percentage and optional battery ring. Clicking opens a
+bounded, scrollable card containing all peripheral readings and charging state
+where UPower supplies it. With none, no chips or empty capsule are drawn.
+
+Keep real zero-percent readings; exclude not-ready/unknown readings, laptop
+batteries and power supplies. Reconcile cross-source duplicates only when a
+Bluetooth address matches UPower's native path, never by model/name. Equal-name
+devices remain distinct; without a shared identifier both source readings stay
+visible rather than silently dropping a possibly different device. This does
+not restore the desktop widget grid or change Bluetooth management ownership.
+Source and deployment remain scoped to the SSH test laptop only.
+
+
+## Connection-panel language consistency — 2026-12-12
+
+Adapt the retained connection surfaces from upstream's shell translation work
+(`e9a676b`, `c51c28e`, `b380e4c`). Wi-Fi/VPN labels, password prompts, connection
+states and keyboard hints now follow Settings' English/Spanish language choice.
+Bluetooth quick controls, empty/in-flight states, paired-device status and
+shell-authored failure guidance follow it too; Sound's output-number hint is
+translated. Shared network/Bluetooth status also follows the choice on the bar
+and Control Centre. Network/device/profile names and external backend diagnostics
+remain verbatim; Bluetooth management remains in bluetui. No radio, connection,
+audio level or shortcut behavior changes. Source and deployment remain scoped
+to the SSH test laptop only.
+
+## Retained upstream corrections and language coverage
+
+Complete the retained upstream localization/date-formatting slices without
+restoring removed desktop widgets, dock, pets or games. Existing English/Spanish
+selection applies to supported shell-authored labels and dates. Keep English
+fallback for missing translations and leave user/backend names verbatim. Timer
+Start uses the action-context Spanish Iniciar; the layout position remains
+Principio. Language changes must not change connections, shortcuts or levels.
+
+Notification history keeps desktop-entry identity independently of its picture.
+A still-live default notification action wins. Without one, clicking a known
+sender focuses a matching existing window or launches its desktop entry. Never
+match restored history to a new session's notification solely by numeric ID;
+unknown senders must not launch arbitrary commands. Preserve picture retention,
+per-application rules, DND and default-action timeout behavior; no dock dependency.
+
+Control Centre top-row drag publishes the insertion index before its side to
+avoid an invalid transient marker lookup. Declare breeze-icons for optional
+full-colour weather on fresh installations; the test laptop already has it.
+Recording-list model reactivity already exists; exercise file growth while the
+list remains open rather than duplicating that fix. Date labels follow language.
+These source/deployment changes remain restricted to the SSH test laptop.
+See UPSTREAM-CHANGES.md for usage and UPSTREAM-COMMIT-AUDIT.md for partial bundles
+and new features that remain outside this correction pass.
+
+## Remaining runtime corrections
+
+Keep task-state and panel-name lookup tables outside IPC handlers. Quickshell
+exports handler properties, but cannot transport QVariant arrays. Existing
+command names, argument validation and JSON responses stay unchanged.
+
+Hover placement reads and validates the current source directly. On source
+removal, the source-change callback can run before the derived ownership flag
+updates; a stale flag must not permit reading geometry from a null chip. Preserve
+hover-card exit animation, placement, style selection and ownership rules.
+
+Repair the laptop's Quickshell/Qt mismatch with a reviewed package built against
+the installed Qt, not a desktop-wide upgrade/downgrade. Keep rollback artifacts
+and restart only the laptop shell after focused deployment. Recording acceptance
+requires real encoded frames and playback, not merely a file or browser row.
+Static screens are valid recording inputs too. wf-recorder must not emit a
+zero-duration, unplayable one-packet MP4 when the selected region is unchanged.
+Use its supported continuous-frame option, accepting extra static-scene encoding
+work in exchange for predictable duration/playback. Do not change wl-screenrec's
+separate command interface.
+
+## Remaining upstream feature decisions — 2026-12-13
+
+Owner reviewed the remaining proposals against Impasto `311b808`. These are
+feature-scope decisions, not implementation or deployment evidence. No item was
+deferred. They supersede the earlier undecided status of the proposals below.
+
+### Accepted and implemented on the test laptop
+
+- **Wallpaper favorites:** persistent star/unstar and a favorites view in the
+  existing picker. Preserve folder browsing/search and the curated collection.
+  Favorites must survive shell restart; absent files must not break browsing.
+- **Scratchpad workspace-strip indicator:** compact pill/app icons and relevant
+  show/hide/send-back interactions for existing special workspaces. Do not
+  restore the dock, add named-pad configuration, or change existing bindings.
+  Reflect occupied/visible scratchpads and window changes accurately.
+- **Per-application palette opt-outs:** control supported Eclipse palette writers;
+  disabling stops future writes, not automatically restores a previous theme.
+  Re-enabling immediately applies the current palette. Preserve OMP, Strata and
+  Telegram integrations, intentional writer removals and compositor material
+  ownership. An opt-out does not promise isolation from shared GTK/Qt settings
+  or compositor effects. Include relevant upstream target-registry/installer
+  correctness fixes without adopting shell-only installation.
+- **Complete existing-language coverage:** retained shell surfaces in the current
+  English/Spanish language system, including island/control panels, lock/capture,
+  shared controls, service messages, localized dates and edge-note decks. No new
+  language or restoration of removed widgets. Preserve English fallback and
+  verbatim user/backend names. Audit existing coverage before adding work; the
+  previous retained correction pass is not proof every surface is complete.
+
+### Explicitly excluded from this catch-up
+
+- Extra upstream Jason/Lucia sunset wallpaper, after visual preview; favorites
+  do not imply adding this asset or changing the default wallpaper.
+- Software dimming below hardware minimum; EasyEffects shell integration;
+  speaker-output song identification.
+- Named-scratchpad creation/settings/launch commands/dynamic shortcuts;
+  all-monitor Overview; all-screen capture selection.
+- Calendar agenda/private ICS links; on-screen keyboard/uinput setup;
+  Eclipse-managed CUPS/Avahi/mDNS printing setup.
+- Shell-only installation mode and the optional README recommendation update.
+
+These exclusions do not remove existing controls, applications or translations,
+or prevent manual printing/application setup. Preserve earlier intentional
+exclusions (dock, desktop widget grid, pets/games and conflicting connectivity
+ownership) and Eclipse workspace recovery. Hardware verification limits remain
+verification debt, not feature exclusions.
+
+The subsequent implementation is in `/home/arsalan/eclipse` on the SSH test
+laptop, with focused Quickshell deployment there. Favorites and application
+palette ownership are personal settings: profile switches, resets and exports
+must not replace them. The scratchpad strip uses existing special-workspace
+services and bindings; left-click toggles the pad and right-click returns its
+focused window to the underlying numbered workspace. It never returns a window
+from a different pad or an unrelated normal workspace.
+
+Retained translations now include Eclipse-specific OMP/VPN, shortcut hints,
+lock feedback and existing focus/material guidance. Shell-owned feedback keeps
+translation keys so an already-visible message follows a language switch;
+user content, paths, app/model/provider names and backend diagnostics remain
+verbatim. No new language, app ownership, hardware capability or excluded
+feature is introduced.
+
+Syntax and focused behavioral checks passed; the actual scratchpad component
+showed, hid and returned a disposable Kitty window in the laptop compositor.
+Isolated production-component previews exercised favorite/switch clicks and
+English/Spanish rendering. No packages, permissions, services, compositor
+configuration or daily-workstation checkout/configuration changed. See
+UPSTREAM-CHANGES.md for usage, verification limits and focused rollback paths.
 

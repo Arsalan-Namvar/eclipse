@@ -65,10 +65,10 @@ Singleton {
     readonly property var streams: Pipewire.nodes.values
         .filter(node => node.type === PwNodeType.AudioOutStream && node.audio)
 
-    // Microphones to choose from: sources that are not a sink's monitor.
+    // Node type is available before tracking; properties are not. Filtering
+    // on media.class here would prevent new non-default inputs being tracked.
     readonly property var inputs: Pipewire.nodes.values
-        .filter(node => !node.isSink && !node.isStream && node.audio
-                && (node.properties?.["media.class"] ?? "") === "Audio/Source")
+        .filter(node => node.type === PwNodeType.AudioSource)
 
     // Every capture stream, tracked so its properties arrive.
     readonly property var inStreams: Pipewire.nodes.values.filter(node =>
@@ -133,9 +133,13 @@ Singleton {
         return named !== "" ? Theme.appIcon(named.toLowerCase()) : ""
     }
 
+    // Amplification is opt-in and never changes microphone/capture gain.
+    readonly property int ceiling: Math.max(100, Math.min(150, SettingsService.volumeMax))
+
     function setStreamVolume(node: var, percent: int): void {
         if (node && node.audio)
-            node.audio.volume = Math.max(0, Math.min(100, percent)) / 100
+            node.audio.volume = Math.max(0, Math.min(
+                node.type === PwNodeType.AudioOutStream ? root.ceiling : 100, percent)) / 100
     }
 
     function toggleStreamMute(node: var): void {
@@ -159,13 +163,14 @@ Singleton {
     //
     // Declared, since the island takes its size before the panel exists: a
     // heading, then titled sections — the level, the applications playing,
-    // and the outputs. The microphone's page is the same shape, for the
-    // applications recording and the inputs.
+    // the outputs and the inputs. The microphone's page is the same shape,
+    // for the applications recording and the inputs.
     readonly property int panelWidth: 440
     readonly property int panelHeight: 2 * Theme.panelPadding + Theme.detailHeader
         + Theme.detailSection(1)
         + (root.streams.length > 0 ? Theme.detailSection(root.streams.length) : 0)
         + Theme.detailSection(root.outputs.length)
+        + (root.inputs.length > 0 ? Theme.detailSection(root.inputs.length) : 0)
     readonly property int microphoneHeight: 2 * Theme.panelPadding + Theme.detailHeader
         + Theme.detailSection(1)
         + (root.captures.length > 0 ? Theme.detailSection(root.captures.length) : 0)
@@ -174,7 +179,7 @@ Singleton {
     function setVolume(percent: int): void {
         if (!root.ready)
             return
-        root.sink.audio.volume = Math.max(0, Math.min(100, percent)) / 100
+        root.sink.audio.volume = Math.max(0, Math.min(root.ceiling, percent)) / 100
     }
 
     function toggleMute(): void {

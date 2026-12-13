@@ -77,6 +77,7 @@ Item {
                 height: Math.min(parent.height, 48)
                 icon: AudioService.icon
                 value: AudioService.volume
+                to: AudioService.ceiling
                 available: AudioService.ready
                 dimmed: AudioService.muted
                 expandable: true
@@ -133,7 +134,7 @@ Item {
 
     Component {
         id: mediaBlock
-        MediaCard {}
+        MediaCard { onPanelRequested: panel => root.panelRequested(panel) }
     }
 
     Component {
@@ -141,6 +142,7 @@ Item {
         WeatherCard {
             cols: root.shape.cols
             rows: root.shape.rows
+            onPanelRequested: panel => root.panelRequested(panel)
         }
     }
 
@@ -172,7 +174,7 @@ Item {
             Sticky {
                 anchors.fill: parent
                 note: parent.note
-                placeholder: "No notes yet"
+                placeholder: Tr.t("No notes yet")
                 padding: root.shape.cols === 1 ? 12 : 14
                 titleSize: root.shape.rows >= 4 ? Theme.fontSizeRegular : Theme.fontSizeSmall
                 bodySize: root.shape.rows >= 4 ? 20 : 16

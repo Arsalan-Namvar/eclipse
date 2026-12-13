@@ -29,6 +29,22 @@ SettingsSection {
     signal arranging()
 
     SettingGroup {
+        title: Tr.t("Sound")
+        note: Tr.t("What the output volume controls reach.")
+        hint: Tr.t("Above 100 % the sound is amplified and can distort. Output sliders, the volume key and the volume command share this limit. Microphones stay at 100 %.")
+
+        SettingRow {
+            label: Tr.t("Volume above 100 %")
+            reading: SettingsService.volumeMax > 100
+                ? Tr.t("The sliders go to 150 %") : Tr.t("The sliders stop at 100 %")
+            ToggleSwitch {
+                checked: SettingsService.volumeMax > 100
+                onToggled: checked => SettingsService.set("volumeMax", checked ? 150 : 100)
+            }
+        }
+    }
+
+    SettingGroup {
         title: Tr.t("The panel")
         note: Tr.t("A grid of the size chosen here, arranged on the panel itself.")
         hint: Tr.t("Edit shows the grid, its columns and rows under the island, and a card of every block under them. Drag a block onto the cells, pull a corner or scroll to resize it, and drop it on the card to remove it; a click on a toggles or shortcuts block chooses what it carries. Columns come and go on both sides alike, so the blocks stay centred. Escape leaves, and the right button on the panel enters or leaves without opening settings.")
@@ -60,6 +76,37 @@ SettingsSection {
                     implicitHeight: 30
                     onClicked: root.arranging()
                 }
+            }
+        }
+    }
+
+    SettingGroup {
+        title: Tr.t("Clicks, the clock and the battery")
+        note: Tr.t("Optional readouts above the buttons; existing button placement is kept.")
+
+        SettingRow {
+            label: Tr.t("Menu on the label")
+            reading: SettingsService.tileMenuOnLabel
+                ? Tr.t("The icon toggles; the rest opens the menu")
+                : Tr.t("The tile toggles; its arrow opens the menu")
+            ToggleSwitch {
+                checked: SettingsService.tileMenuOnLabel
+                onToggled: checked => SettingsService.set("tileMenuOnLabel", checked)
+            }
+        }
+        SettingRow {
+            label: Tr.t("Time in the top row")
+            ToggleSwitch {
+                checked: SettingsService.controlsClock
+                onToggled: checked => SettingsService.set("controlsClock", checked)
+            }
+        }
+        SettingRow {
+            visible: BatteryService.available
+            label: Tr.t("Battery in the top row")
+            ToggleSwitch {
+                checked: SettingsService.controlsBattery
+                onToggled: checked => SettingsService.set("controlsBattery", checked)
             }
         }
     }

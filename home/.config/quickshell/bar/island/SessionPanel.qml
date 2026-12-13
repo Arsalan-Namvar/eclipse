@@ -25,6 +25,7 @@ FocusScope {
 
     property int selected: 0
     property string armed: ""
+    onSelectedChanged: root.armed = ""
 
     // Focus on open, or the arrows go to whatever had the keyboard before.
     Component.onCompleted: root.forceActiveFocus()
@@ -65,10 +66,29 @@ FocusScope {
     Keys.onRightPressed: root.move(1)
     Keys.onReturnPressed: root.activate(SessionService.actions[root.selected])
     Keys.onEnterPressed: root.activate(SessionService.actions[root.selected])
+    Keys.onTabPressed: root.move(1)
+    Keys.onBacktabPressed: root.move(-1)
+    Keys.onPressed: event => {
+        if ((event.modifiers & ~Qt.KeypadModifier) !== Qt.NoModifier
+                || event.key < Qt.Key_1 || event.key >= Qt.Key_1 + SessionService.actions.length)
+            return
+        event.accepted = true
+        // Holding a number must never supply the confirming second press.
+        if (event.isAutoRepeat) return
+        root.selected = event.key - Qt.Key_1
+        root.activate(SessionService.actions[root.selected])
+    }
 
     ColumnLayout {
         anchors.fill: parent
         spacing: 18
+
+        Text {
+            text: Tr.t("Tab / Shift+Tab · move     1–5 · select     Enter · confirm")
+            color: Theme.textMuted
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeSmall
+        }
 
         // The confirmation is shown on the tile itself: red, reading
         // "Confirm".
@@ -130,7 +150,7 @@ FocusScope {
 
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: tile.isArmed ? "Confirm" : tile.modelData.label
+                            text: Tr.t(tile.isArmed ? "Confirm" : tile.modelData.label)
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeSmall
                             font.weight: tile.isSelected ? Font.DemiBold : Font.Normal

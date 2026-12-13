@@ -284,6 +284,40 @@ ShellRoot {
         onPressed: root.island?.toggle("launcher")
     }
 
+    // Hyprland emits superTap only for a bare Super release, not a chord.
+    // Keep press time briefly: the two release callbacks can arrive in either order.
+    GlobalShortcut {
+        name: "workspaceNumber"
+        description: "Show the workspace numbers while Super is held"
+        onPressed: {
+            superAtClear.stop()
+            HyprlandService.superAt = Date.now()
+            HyprlandService.superHeld = true
+        }
+        onReleased: {
+            HyprlandService.superHeld = false
+            superAtClear.restart()
+        }
+    }
+
+    Timer {
+        id: superAtClear
+        interval: 250
+        onTriggered: HyprlandService.superAt = 0
+    }
+
+    GlobalShortcut {
+        name: "superTap"
+        description: "Open the launcher when Super is tapped"
+        onReleased: {
+            const held = Date.now() - HyprlandService.superAt
+            // Ignore holds and the near-instant chords sent by clipboard helpers.
+            if (SettingsService.superTapLauncher && HyprlandService.superAt !== 0
+                    && held >= 40 && held < 600)
+                root.island?.toggle("launcher")
+        }
+    }
+
     // ── LID ─────────────────────────────────────────────────────────────────
     //
     // Handled here rather than with `switch:` binds in Lua. MonitorService's
@@ -312,6 +346,36 @@ ShellRoot {
         name: "controls"
         description: "Open the island quick controls"
         onPressed: root.island?.toggle("controls")
+    }
+
+    GlobalShortcut {
+        name: "media"
+        description: "Open the media panel"
+        onPressed: if (MediaService.available) ModuleService.activate("media")
+    }
+
+    GlobalShortcut {
+        name: "wifi"
+        description: "Open Wi-Fi"
+        onPressed: root.island?.toggle("wifi")
+    }
+
+    GlobalShortcut {
+        name: "bluetooth"
+        description: "Open Bluetooth"
+        onPressed: root.island?.toggle("bluetooth")
+    }
+
+    GlobalShortcut {
+        name: "sound"
+        description: "Open sound"
+        onPressed: root.island?.toggle("sound")
+    }
+
+    GlobalShortcut {
+        name: "dismissNotification"
+        description: "Dismiss the notification on the island"
+        onPressed: if (!root.island?.expanded) NotificationService.close()
     }
 
     // The brightness keys act on the focused screen, which only the shell
@@ -350,6 +414,13 @@ ShellRoot {
         name: "lock"
         description: "Lock the screen"
         onPressed: LockService.lock()
+    }
+
+    // Observe without consuming Caps Lock or changing the user's XKB options.
+    GlobalShortcut {
+        name: "capsLock"
+        description: "Say when Caps Lock turns on or off"
+        onReleased: KeyboardService.capsReleased()
     }
 
     // An open panel holds the keyboard exclusively, which beats a normal
@@ -397,6 +468,18 @@ ShellRoot {
         name: "keys"
         description: "Show every key"
         onPressed: root.island?.toggle("keys")
+    }
+
+    KeysWindow { id: keysWindow }
+
+    GlobalShortcut {
+        name: "cheatsheetWindow"
+        description: "Open the cheatsheet in a window"
+        onPressed: {
+            if (!keysWindow.shown)
+                root.island?.close()
+            keysWindow.toggle()
+        }
     }
 
     GlobalShortcut {

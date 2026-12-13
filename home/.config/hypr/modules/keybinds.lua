@@ -280,7 +280,22 @@ bind(mainMod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:scratc
 
 -- · volume and brightness; brightness goes through the shell, which knows
 -- · the focused screen and how to dim it
-bind("XF86AudioRaiseVolume",  hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true, description = "Media · Volume up" })
+-- Read the machine's limit on every press, including while locked or without
+-- the shell. Missing settings keep the unamplified default.
+local function volume_up()
+    local state = os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")
+    local file = io.open(state .. "/quickshell/settings.json")
+    local most = 100
+    if file then
+        local text = file:read("a")
+        file:close()
+        most = tonumber(text:match('"volumeMax"%s*:%s*(%d+)') or "") or 100
+    end
+    local limit = math.max(100, math.min(150, most)) / 100
+    hl.dispatch(hl.dsp.exec_cmd("wpctl set-volume -l " .. limit .. " @DEFAULT_AUDIO_SINK@ 5%+"))
+end
+
+bind("XF86AudioRaiseVolume", volume_up, { locked = true, repeating = true, description = "Media · Volume up" })
 bind("XF86AudioLowerVolume",  hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),      { locked = true, repeating = true, description = "Media · Volume down" })
 bind("XF86AudioMute",         hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),     { locked = true, description = "Media · Mute output" })
 bind("XF86AudioMicMute",      hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),   { locked = true, description = "Media · Mute microphone" })
@@ -289,6 +304,10 @@ bind("XF86MonBrightnessDown", hl.dsp.global("quickshell:brightnessDown"),       
 
 -- · Acer laptops send XF86Launch6 for the microphone key
 bind("XF86Launch6",           hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),   { locked = true, description = "Media · Mute microphone (Acer)" })
+
+-- Observe Caps Lock without consuming it (including layout-switch mappings).
+bind("Caps_Lock", hl.dsp.global("quickshell:capsLock"),
+     { description = "Shell · Say when Caps Lock turns on or off", ignore_mods = true, non_consuming = true })
 
 -- · player; distinct descriptions so each key can be rebound separately
 bind("XF86AudioPlay",  hl.dsp.exec_cmd("playerctl play-pause"), { locked = true, description = "Media · Play or pause" })
@@ -321,6 +340,11 @@ bind("", hl.dsp.exec_cmd("pkill -x quickshell; pkill -x qs; sleep 0.5; qs -d"), 
 
 -- · global shortcuts registered by the shell
 bind(mainMod .. " + Space",     hl.dsp.global("quickshell:launcher"),   { description = "Shell · Open the launcher" })
+-- Release-only tap excludes chords; the non-consuming press reports its duration.
+bind("SUPER_L", hl.dsp.global("quickshell:superTap"),
+     { description = "Shell · Open the launcher when Super is tapped", release = true, ignore_mods = true })
+bind("SUPER_L", hl.dsp.global("quickshell:workspaceNumber"),
+     { description = "Shell · Show the workspace numbers while Super is held", ignore_mods = true, non_consuming = true })
 bind(mainMod .. " + CTRL + A",  hl.dsp.global("quickshell:controls"),   { description = "Shell · Open the control centre" })
 bind(mainMod .. " + TAB",       hl.dsp.global("quickshell:overview"),   { description = "Shell · Open the workspace overview" })
 bind(mainMod .. " + comma",     hl.dsp.global("quickshell:settings"),   { description = "Shell · Open settings" })
@@ -329,6 +353,11 @@ bind(mainMod .. " + CTRL + T",  hl.dsp.global("quickshell:palette"),    { descri
 bind(mainMod .. " + CTRL + U",  hl.dsp.global("quickshell:stats"),      { description = "Shell · Open system statistics" })
 bind(mainMod .. " + SHIFT + N", hl.dsp.global("quickshell:notes"),      { description = "Shell · Open the notes" })
 bind(mainMod .. " + SHIFT + K", hl.dsp.global("quickshell:board"),      { description = "Shell · Open the task board" })
+bind("", hl.dsp.global("quickshell:media"),               { description = "Shell · Open the media panel" })
+bind("", hl.dsp.global("quickshell:wifi"),                { description = "Shell · Open Wi-Fi" })
+bind("", hl.dsp.global("quickshell:bluetooth"),           { description = "Shell · Open Bluetooth" })
+bind("", hl.dsp.global("quickshell:sound"),               { description = "Shell · Open sound" })
+bind("", hl.dsp.global("quickshell:dismissNotification"), { description = "Shell · Dismiss the notification" })
 
 bind(mainMod .. " + CTRL + K",  hl.dsp.global("quickshell:keys"),       { description = "Shell · Show every key" })
 
@@ -387,6 +416,9 @@ bind("", hl.dsp.global("quickshell:captureWindow"), { description = "Shell · Ca
 bind("", hl.dsp.global("quickshell:captureScreen"), { description = "Shell · Capture the whole screen" })
 bind("", hl.dsp.global("quickshell:captureEdit"),   { description = "Shell · Capture a region and annotate it" })
 bind("", hl.dsp.global("quickshell:captureText"),   { description = "Shell · Read a region as text" })
+
+-- Standalone reference, opt-in through Settings → Keys.
+bind("", hl.dsp.global("quickshell:cheatsheetWindow"), { description = "Shell · Open the cheatsheet in a window" })
 
 
 -- ── LID ─────────────────────────────────────────────────────────────────────

@@ -52,20 +52,20 @@ Item {
           tabs: [{ id: "style", label: Tr.t("Style") },
                  { id: "layout", label: Tr.t("Layout") },
                  { id: "workspaces", label: Tr.t("Workspaces") }],
-          keywords: "bar style grouped spread one capsule bezel frame rounded corners screen sides capsules wallpaper every screen monitors height margin scale shadow layout left right split drag catalogue chip icon ring figure hover shape modules media battery timer volume brightness network wifi bluetooth weather stats cpu updates capture record screenshot buttons workspaces strip shown available shared per screen animation scratchpad glide brisk calm bounce",
+          keywords: "bar style grouped spread one capsule bezel frame rounded corners screen sides capsules wallpaper every screen monitors height margin scale shadow layout left right split drag catalogue chip icon ring figure hover card pill inline shape modules media battery timer volume brightness network wifi speed download upload traffic bluetooth weather stats cpu updates capture record screenshot buttons workspaces strip shown available shared per screen animation scratchpad glide brisk calm bounce tray applications hide hidden show icons",
           page: barPage },
 
         { id: "island", category: "shell", icon: "󰌢", label: Tr.t("Island"),
           blurb: Tr.t("The island at rest, what runs beside the time, and notifications."),
           tabs: [{ id: "island", label: Tr.t("The island") },
                  { id: "notifications", label: Tr.t("Notifications") }],
-          keywords: "island notch floating glance hover clock time date seconds format beside running activities privacy microphone camera recording virtual machines workspace notification notifications toast do not disturb silence timeout history clear",
+          keywords: "island notch floating glance hover clock time date seconds format beside running activities music spectrum analyser analyzer still note privacy microphone camera recording virtual machines workspace notification notifications toast do not disturb silence timeout history clear application rules mute silent popup",
           page: islandPage },
 
         { id: "controls", category: "shell", icon: "󰕰", label: Tr.t("Control Centre"),
           blurb: Tr.t("What the island opens onto when you click it."),
           tabs: [],
-          keywords: "controls control centre center panel doors buttons row notes board tasks kanban stats blocks grid toggles tiles arrange edit tray wifi bluetooth airplane microphone focus",
+          keywords: "controls control centre center panel doors buttons row notes board tasks kanban stats blocks grid toggles tiles arrange edit tray wifi bluetooth airplane microphone focus clock time battery charge label menu click icon",
           page: controlsPage },
 
         { id: "launcher", category: "shell", icon: "󰍉", label: Tr.t("Launcher"),
@@ -85,7 +85,7 @@ Item {
         { id: "modules", category: "shell", icon: "󰆧", label: Tr.t("Modules"),
           blurb: Tr.t("What the modules know, on the bar and the panels."),
           tabs: [],
-          keywords: "modules weather location place city lyrics lrclib song music notes note handwriting",
+          keywords: "modules weather location place city units celsius fahrenheit icons colour color breeze glyph media cover artwork shape rectangle circle lyrics lrclib song music captures screenshots recordings photos file names suffix notes note handwriting",
           page: modulesPage },
 
         { id: "appearance", category: "desk", icon: "󰏘", label: Tr.t("Appearance"),
@@ -130,7 +130,7 @@ Item {
           tabs: [{ id: "lock", label: Tr.t("Lock screen") },
                  { id: "face", label: Tr.t("Face unlock") },
                  { id: "idle", label: Tr.t("When you leave") }],
-          keywords: "session lock blur password suspend security idle timeout sleep screen off dpms away never lock after avatar picture name account clock stacked inline flip face unlock howdy camera infrared enrol enroll scan faces recognise music song lyrics cover now playing",
+          keywords: "session lock blur password suspend security idle timeout sleep screen off dpms away never lock after avatar picture name account clock stacked inline flip face unlock howdy camera infrared enrol enroll scan faces recognise music song lyrics cover now playing wallpaper background privacy",
           page: sessionPage },
 
         { id: "vpn", category: "session", icon: "󰌾", label: Tr.t("VPN"),

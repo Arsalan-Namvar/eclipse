@@ -28,9 +28,34 @@ ColumnLayout {
 
     property string expanded: ""
 
+    Keys.onPressed: event => {
+        if (root.expanded !== "" || (event.modifiers & ~Qt.KeypadModifier) !== Qt.NoModifier
+                || event.key < Qt.Key_1 || event.key > Qt.Key_9)
+            return
+        event.accepted = true
+        if (!event.isAutoRepeat) {
+            const index = event.key - Qt.Key_1
+            root.activateNetwork(NetworkService.networks[index])
+            if (root.expanded !== "") networkList.positionViewAtIndex(index, ListView.Contain)
+        }
+    }
+
+    // Both pointer and keyboard act on the same row and honor in-flight work.
+    function activateNetwork(network: var): void {
+        if (!network || !NetworkService.radioOn || NetworkService.busySsid !== "")
+            return
+        if (network.active)
+            NetworkService.disconnect(network.ssid)
+        else if (network.known || !network.secure)
+            NetworkService.connect(network.ssid)
+        else
+            root.expanded = root.expanded === network.ssid ? "" : network.ssid
+    }
+
     spacing: Theme.cardGap
 
     Component.onCompleted: {
+        root.forceActiveFocus()
         NetworkService.scan(false)
         VpnService.watchers++
         VpnService.refresh()
@@ -73,7 +98,7 @@ ColumnLayout {
 
             Text {
                 Layout.fillWidth: true
-                text: "Network"
+                text: Tr.t("Network")
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeMedium
@@ -85,8 +110,8 @@ ColumnLayout {
                 Layout.fillWidth: true
                 text: NetworkService.wiredConnected ? NetworkService.stateLine
                     : (NetworkService.radioOn
-                        ? (NetworkService.scanning ? "Scanning…" : NetworkService.connectionName)
-                        : "Wi-Fi radio off")
+                        ? (NetworkService.scanning ? Tr.t("Scanning…") : NetworkService.connectionName)
+                        : Tr.t("Wi-Fi radio off"))
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall
@@ -96,7 +121,7 @@ ColumnLayout {
 
         Text {
             visible: NetworkService.radioOn
-            text: "Rescan"
+            text: Tr.t("Rescan")
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeSmall
             color: rescanMouse.containsMouse ? Theme.accent : Theme.textMuted
@@ -124,19 +149,19 @@ ColumnLayout {
         Layout.fillWidth: true
         Text {
             Layout.fillWidth: true
-            text: "VPN · NetworkManager"
+            text: Tr.t("VPN · NetworkManager")
             color: Theme.text
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeSmall
             font.weight: Font.DemiBold
         }
-        PillButton { text: "Refresh"; onClicked: VpnService.refresh() }
+        PillButton { text: Tr.t("Refresh"); onClicked: VpnService.refresh() }
     }
 
     Text {
         Layout.fillWidth: true
         visible: VpnService.profiles.length === 0
-        text: "Add OpenVPN / WireGuard in Settings → VPN. Ethernet works with Wi-Fi off."
+        text: Tr.t("Add OpenVPN / WireGuard in Settings → VPN. Ethernet works with Wi-Fi off.")
         wrapMode: Text.WordWrap
         color: Theme.textMuted
         font.family: Theme.fontFamily
@@ -176,7 +201,7 @@ ColumnLayout {
                 }
             }
             PillButton {
-                text: modelData.engaged ? "Disconnect" : "Connect…"
+                text: modelData.engaged ? Tr.t("Disconnect") : Tr.t("Connect…")
                 enabled: !VpnService.busy
                 onClicked: modelData.engaged ? VpnService.disconnect(modelData.uuid) : VpnService.connect(modelData.uuid)
             }
@@ -186,8 +211,15 @@ ColumnLayout {
     Text {
         Layout.fillWidth: true
         visible: VpnService.profiles.length > 0 || VpnService.error !== ""
-        text: VpnService.error || "Connect opens a secure terminal prompt. Active ≠ verified traffic or peer handshake."
+        text: VpnService.error ? Tr.t(VpnService.error) : Tr.t("Connect opens a secure terminal prompt. Active ≠ verified traffic or peer handshake.")
         wrapMode: Text.WordWrap
+        color: Theme.textMuted
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontSizeSmall
+    }
+
+    Text {
+        text: Tr.t("1–9 · connect or disconnect a Wi-Fi network")
         color: Theme.textMuted
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeSmall
@@ -200,14 +232,15 @@ ColumnLayout {
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
         text: NetworkService.radioOn
-            ? (NetworkService.scanning ? "Looking for networks…" : "Nothing in range")
-            : "Turn Wi-Fi on to see what is around"
+            ? (NetworkService.scanning ? Tr.t("Looking for networks…") : Tr.t("Nothing in range"))
+            : Tr.t("Turn Wi-Fi on to see what is around")
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeSmall
         color: Theme.textMuted
     }
 
     ListView {
+        id: networkList
         Layout.fillWidth: true
         Layout.fillHeight: true
         visible: NetworkService.networks.length > 0
@@ -225,6 +258,10 @@ ColumnLayout {
             required property var modelData
             readonly property bool open: root.expanded === entry.modelData.ssid
             readonly property bool busy: NetworkService.busySsid === entry.modelData.ssid
+            onOpenChanged: {
+                if (entry.open) Qt.callLater(() => password.forceActiveFocus())
+                else password.clear()
+            }
 
             width: ListView.view.width
             height: entry.open ? 88 : 48
@@ -274,11 +311,11 @@ ColumnLayout {
                         Text {
                             Layout.fillWidth: true
                             text: {
-                                if (entry.busy) return "Working…"
-                                if (entry.modelData.active) return "Connected"
+                                if (entry.busy) return Tr.t("Working…")
+                                if (entry.modelData.active) return Tr.t("Connected")
                                 const bits = [`${entry.modelData.signal}%`]
-                                if (entry.modelData.secure) bits.push("secured")
-                                if (entry.modelData.known) bits.push("saved")
+                                if (entry.modelData.secure) bits.push(Tr.t("secured"))
+                                if (entry.modelData.known) bits.push(Tr.t("saved"))
                                 return bits.join(" · ")
                             }
                             elide: Text.ElideRight
@@ -337,13 +374,17 @@ ColumnLayout {
                             onAccepted: {
                                 NetworkService.connect(entry.modelData.ssid, password.text)
                                 root.expanded = ""
+                                root.forceActiveFocus()
                             }
-                            Keys.onEscapePressed: root.expanded = ""
+                            Keys.onEscapePressed: {
+                                root.expanded = ""
+                                root.forceActiveFocus()
+                            }
 
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
                                 visible: password.text === ""
-                                text: "Password"
+                                text: Tr.t("Password")
                                 font: password.font
                                 color: Theme.textMuted
                             }
@@ -351,11 +392,12 @@ ColumnLayout {
                     }
 
                     PillButton {
-                        text: "Connect"
+                        text: Tr.t("Connect")
                         active: true
                         onClicked: {
                             NetworkService.connect(entry.modelData.ssid, password.text)
                             root.expanded = ""
+                            root.forceActiveFocus()
                         }
                     }
                 }
@@ -367,15 +409,7 @@ ColumnLayout {
                 anchors.bottomMargin: entry.open ? 44 : 0
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    if (entry.modelData.active) {
-                        NetworkService.disconnect(entry.modelData.ssid)
-                    } else if (entry.modelData.known || !entry.modelData.secure) {
-                        NetworkService.connect(entry.modelData.ssid)
-                    } else {
-                        root.expanded = entry.open ? "" : entry.modelData.ssid
-                    }
-                }
+                onClicked: root.activateNetwork(entry.modelData)
             }
         }
     }

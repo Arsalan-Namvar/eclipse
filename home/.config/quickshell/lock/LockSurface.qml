@@ -107,7 +107,10 @@ Item {
         source: LockService.shotSource(root.output)
         visible: false
         fillMode: Image.PreserveAspectCrop
-        asynchronous: false
+        // Decode large wallpapers off-thread, bounded by the output size.
+        // Until ready (or on failure), only the opaque base is visible.
+        asynchronous: LockService.wallpaperOnly
+        sourceSize: LockService.wallpaperOnly ? Qt.size(root.width, root.height) : Qt.size(0, 0)
         cache: false
     }
 

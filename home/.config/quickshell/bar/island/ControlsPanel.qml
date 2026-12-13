@@ -57,9 +57,8 @@ ColumnLayout {
 
     // ── TOP ROW ─────────────────────────────────────────────────────────────
     //
-    // Two sides (`ControlsService.topSides`), arranged in the settings, or
-    // while arranging by choosing the row as a block is chosen. With both
-    // sides empty it is laid out only while arranging.
+    // Keep the owner's two button sides. Optional readouts get their own line
+    // above them, so adding a clock cannot crowd out session actions.
 
     Item {
         visible: ControlsService.topShown
@@ -71,8 +70,56 @@ ColumnLayout {
 
         readonly property bool chosen: ControlsService.selected === "top"
 
+        Loader {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            height: 28
+            active: ControlsService.hasReadout && !root.editing
+            sourceComponent: RowLayout {
+                spacing: 12
+                Loader {
+                    active: ControlsService.topClock
+                    visible: active
+                    sourceComponent: Text {
+                        SystemClock {
+                            id: openClock
+                            precision: SettingsService.clockShowsSeconds ? SystemClock.Seconds : SystemClock.Minutes
+                        }
+                        text: Qt.formatDateTime(openClock.date, SettingsService.clockShowsSeconds
+                            ? SettingsService.clockFormat.replace("mm", "mm:ss") : SettingsService.clockFormat)
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeLarge
+                        font.weight: Font.DemiBold
+                        font.features: ({ "tnum": 1 })
+                        color: Theme.text
+                    }
+                }
+                Text {
+                    visible: ControlsService.topBattery
+                    text: BatteryService.icon
+                    font.family: Theme.fontMono
+                    font.pixelSize: Theme.fontSizeLarge
+                    color: BatteryService.tint
+                }
+                Text {
+                    visible: ControlsService.topBattery
+                    text: `${BatteryService.percent}%`
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSizeMedium
+                    font.features: ({ "tnum": 1 })
+                    color: Theme.text
+                }
+                Item { Layout.fillWidth: true }
+            }
+        }
+
         RowLayout {
-            anchors.fill: parent
+            visible: ControlsService.hasTopButtons || root.editing
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            height: 28
             spacing: 12
             // Disabled while arranging, as a block's face is, so a click
             // chooses the row instead of pressing a button.

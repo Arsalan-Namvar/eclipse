@@ -97,8 +97,14 @@ Singleton {
     property int shotSerial: 0
     property bool shotReady: false
 
+    // Latched at lock time. Wallpaper mode never captures open windows.
+    property bool wallpaperOnly: false
+    property string wallpaperSource: ""
+
     // Empty when that screen's capture failed, and the surface stays black.
     function shotSource(output: string): string {
+        if (root.wallpaperOnly)
+            return root.wallpaperSource
         return root.shotReady && output
             ? `file://${root.shotPath(output)}?v=${root.shotSerial}` : ""
     }
@@ -125,10 +131,24 @@ Singleton {
         root.faceCheck.running = true
         FaceService.refresh()
         root.shotReady = false
+        root.wallpaperOnly = SettingsService.lockMusicGround === "wallpaper"
+        root.wallpaperSource = root.wallpaperOnly && WallpaperService.currentWallpaper !== ""
+            ? "file://" + WallpaperService.currentWallpaper.split("/").map(encodeURIComponent).join("/") : ""
+        if (root.wallpaperOnly) {
+            root.engage()
+            return
+        }
         // Capture first, surface second — and only once the island has
         // closed, or the screenshot shows the panel the lock came from.
         root.pendingCapture = true
         root.attemptCapture()
+    }
+
+    function engage(): void {
+        root.locked = true
+        root.faceMisses = 0
+        root.faceQuietUntil = 0
+        root.begin()
     }
 
     function attemptCapture(): void {
@@ -189,16 +209,15 @@ Singleton {
         onExited: (code, status) => {
             root.shotSerial += 1
             root.shotReady = code === 0
-            root.locked = true
-            root.faceMisses = 0
-            root.faceQuietUntil = 0
-            root.begin()
+            root.engage()
         }
     }
 
     function forget(): void {
         root.typed = ""
         root.shotReady = false
+        root.wallpaperOnly = false
+        root.wallpaperSource = ""
         root.eraser.running = true
     }
 
@@ -266,6 +285,16 @@ Singleton {
             root.message = "Authentication is unavailable"
             console.warn("PAM error while unlocking:", error)
         }
+    }
+
+    // Hyprland has no Caps Lock event. Reuse the main-keyboard reader only
+    // while locked; layout events and hotplug keep using that same service.
+    readonly property Timer keyboardPoll: Timer {
+        interval: 1000
+        repeat: true
+        triggeredOnStart: true
+        running: root.locked
+        onTriggered: KeyboardService.refresh()
     }
 
     // ── FACE ────────────────────────────────────────────────────────────────

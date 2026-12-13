@@ -14,6 +14,8 @@ import Quickshell
 import Quickshell.Bluetooth
 import Quickshell.Io
 
+
+import "../theme"
 // The default adapter, flattened for the control centre.
 //
 // Power-on clears Bluetooth software rfkill blocks. Device status arrives over
@@ -53,10 +55,10 @@ Singleton {
 
     function deviceStatus(device: var): string {
         if (device.state === BluetoothDeviceState.Connecting)
-            return "Connecting…"
+            return Tr.t("Connecting…")
         if (device.state === BluetoothDeviceState.Disconnecting)
-            return "Disconnecting…"
-        return device.connected ? "Connected" : "Paired · disconnected"
+            return Tr.t("Disconnecting…")
+        return device.connected ? Tr.t("Connected") : Tr.t("Paired · disconnected")
     }
 
     function toggleConnection(device: var): void {
@@ -79,8 +81,8 @@ Singleton {
             return
         if (device.connected !== root.connectionWanted)
             root.error = root.connectionWanted
-                ? "Could not connect. Check the device is on and nearby, then retry or open Manage Bluetooth."
-                : "Could not disconnect. Retry or open Manage Bluetooth."
+                ? Tr.t("Could not connect. Check the device is on and nearby, then retry or open Manage Bluetooth.")
+                : Tr.t("Could not disconnect. Retry or open Manage Bluetooth.")
         root.connectionDevice = null
     }
 
@@ -92,19 +94,19 @@ Singleton {
     // A single device is named; several are counted.
     readonly property string summary: {
         if (!root.available)
-            return "Unavailable"
+            return Tr.t("Unavailable")
         if (root.busy)
-            return "Changing power…"
+            return Tr.t("Changing power…")
         if (root.blocked)
-            return "Blocked"
+            return Tr.t("Blocked")
         if (!root.enabled)
-            return "Off"
+            return Tr.t("Off")
         const connected = root.connectedDevices
         if (connected.length === 0)
-            return "No devices"
+            return Tr.t("No devices")
         if (connected.length === 1)
             return connected[0].name
-        return `${connected.length} devices`
+        return Tr.t("%1 devices").arg(connected.length)
     }
 
     readonly property string icon: {
@@ -140,13 +142,13 @@ Singleton {
                     const result = JSON.parse(text)
                     root.error = result.ok ? "" : result.error
                 } catch (error) {
-                    root.error = "Cannot read Bluetooth power result"
+                    root.error = Tr.t("Cannot read Bluetooth power result")
                 }
             }
         }
         onExited: code => {
             if (code !== 0 && root.error === "")
-                root.error = "Cannot change Bluetooth power"
+                root.error = Tr.t("Cannot change Bluetooth power")
         }
     }
 

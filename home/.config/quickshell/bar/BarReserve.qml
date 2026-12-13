@@ -29,8 +29,8 @@ PanelWindow {
 
     implicitHeight: 1
     color: "transparent"
-    // Nothing in zen, so the windows take the band.
-    exclusiveZone: SettingsService.barHidden ? 0 : Theme.barReserve
+    // Hidden bars give the band to windows; revealing never re-tiles them.
+    exclusiveZone: SettingsService.barHidden || SettingsService.barAutohide ? 0 : Theme.barReserve
 
     // Under everything, and deaf.
     WlrLayershell.layer: WlrLayer.Background

@@ -12,6 +12,9 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Qt.labs.folderlistmodel
+
+import "../theme"
 
 // One recording at a time. `record.py` owns the encoder, the file and the
 // pid; this owns the clock and the bar state. The recording outlives the
@@ -69,6 +72,49 @@ Singleton {
         return `${minutes}:${String(rest).padStart(2, "0")}`
     }
 
+    // Both naming preferences remain visible, regardless of the live suffix.
+    readonly property string directory: root.tools.directory ?? ""
+    readonly property string directoryUrl: root.directory === "" ? "" : "file://" + root.directory.split("/").map(encodeURIComponent).join("/")
+    onDirectoryUrlChanged: root.refreshTakes()
+    readonly property FolderListModel takes: FolderListModel {
+        folder: ""
+        nameFilters: ["????-??-??-??????.mp4", "????-??-??-??????_impasto.mp4"]
+        showDirs: false
+        sortField: FolderListModel.Name
+        sortReversed: true
+    }
+    readonly property int recentShown: Math.min(4, root.takes.count)
+    readonly property int panelWidth: 440
+    readonly property int panelHeight: 2 * Theme.panelPadding + Theme.detailHeader
+        + Theme.detailSection(Math.max(1, root.recentShown) + 1)
+
+    function openTake(index: int): void {
+        Quickshell.execDetached(["xdg-open", root.takes.get(index, "filePath")])
+    }
+
+    // FolderListModel cannot watch a destination that did not exist when
+    // assigned. Reassign after its creator has completed, not before mkdir.
+    function refreshTakes(): void {
+        root.takes.folder = ""
+        Qt.callLater(() => { root.takes.folder = root.directoryUrl })
+    }
+
+    function openFolder(): void {
+        if (root.directory !== "" && !root.makeFolder.running) {
+            root.makeFolder.command = ["mkdir", "-p", root.directory]
+            root.makeFolder.running = true
+        }
+    }
+
+    readonly property Process makeFolder: Process {
+        onExited: (exitCode, exitStatus) => {
+            if (exitCode === 0) {
+                root.refreshTakes()
+                Quickshell.execDetached(["xdg-open", root.directory])
+            }
+        }
+    }
+
     readonly property Timer clock: Timer {
         interval: 1000
         repeat: true
@@ -102,6 +148,7 @@ Singleton {
     }
 
     readonly property Process action: Process {
+        environment: ({ IMPASTO_CAPTURE_SUFFIX: SettingsService.captureSuffix })
         stdout: StdioCollector {
             onStreamFinished: root.ingest(text)
         }
@@ -171,6 +218,8 @@ Singleton {
         root.recording = report.recording === true
         if (report.path)
             root.path = report.path
+        if (report.path && (!was || !root.recording))
+            root.refreshTakes()
         if (report.shape)
             root.shape = report.shape
         if (report.audio !== undefined)
@@ -184,7 +233,7 @@ Singleton {
             root.startedAt = report.started ?? (Date.now() / 1000)
             root.seconds = report.seconds ?? 0
             if (!was)
-                OsdService.requested("󰑊", "Recording", -1)
+                OsdService.requested("󰑊", Tr.t("Recording"), -1)
             return
         }
 
@@ -193,7 +242,7 @@ Singleton {
         // fit its 260 px; the name is on the module's card.
         if (was && report.seconds !== undefined) {
             root.seconds = report.seconds
-            OsdService.requested("󰕧", `Recorded ${root.display}`, -1)
+            OsdService.requested("󰕧", Tr.t("Recorded %1").arg(root.display), -1)
         }
     }
 }

@@ -11,6 +11,7 @@ import QtQuick
 import QtQuick.Layouts
 
 import Quickshell
+import Quickshell.Widgets
 
 import "../../theme"
 import "../../services"
@@ -34,8 +35,9 @@ Rectangle {
     property bool chromeless: false
     property bool overWallpaper: false
     readonly property color dim: root.overWallpaper ? Theme.barInkDim : Theme.indicatorDim
-    // `SettingsService.workspaceStyle` unless a picker draws another.
-    property string style: SettingsService.workspaceStyle
+    // Preview pickers keep their explicit style; the live strip can reveal numbers.
+    property string style: !root.preview && SettingsService.workspaceNumbersOnSuper && HyprlandService.superHeld
+        ? "numbers" : SettingsService.workspaceStyle
     // A still strip for the settings: five, the second focused, the first and
     // third occupied, and nothing to click.
     property bool preview: false
@@ -58,6 +60,51 @@ Rectangle {
     // Around a number, inside its pill.
     readonly property int glyphPad: 6
     readonly property int pillHeight: Math.min(20, Theme.capsuleHeight - 10)
+
+    property bool apps: SettingsService.workspaceApps
+    readonly property int appsShown: 4
+    readonly property int appsSpacing: 5
+    readonly property int appIconSize: root.pillHeight - 6
+    // Resolve only the active workspace; the dock is not part of this model.
+    readonly property var appIcons: {
+        if (!root.apps)
+            return []
+        const clients = root.preview
+            ? [{class: "kitty"}, {class: "org.gnome.Nautilus"}]
+            : HyprlandService.clientsOn(root.activeId)
+        return root.iconsFor(clients)
+    }
+
+    function iconsFor(clients: var): var {
+        const icons = []
+        const seen = new Set()
+        for (const client of clients) {
+            const name = client.class || client.initialClass || ""
+            if (name === "" || seen.has(name.toLowerCase()))
+                continue
+            seen.add(name.toLowerCase())
+            const entry = DesktopEntries.heuristicLookup(name)
+            icons.push(Theme.appIcon(entry?.icon || name.toLowerCase())
+                || Theme.appIcon("application-x-executable"))
+            if (icons.length === root.appsShown)
+                break
+        }
+        return icons
+    }
+
+    // Existing special workspaces only: no named-pad configuration or dock.
+    // Occupied hidden pads remain reachable; an open empty pad can be hidden.
+    readonly property string openSpecial: root.preview ? "" :
+        (HyprlandService.monitors.find(monitor => monitor.name ===
+            (root.screenName || HyprlandService.focusedMonitor))?.specialWorkspace?.name ?? "")
+    readonly property var specialNames: {
+        if (root.preview)
+            return []
+        const names = new Set(HyprlandService.specialClients.map(client => client.workspace.name))
+        if (root.openSpecial.startsWith("special:"))
+            names.add(root.openSpecial)
+        return Array.from(names).sort()
+    }
 
     // The number a workspace is written as, in the written styles.
     function glyphOf(n: int): string {
@@ -154,9 +201,12 @@ Rectangle {
                 readonly property bool focused: root.activeId === slot.workspaceId
                 readonly property bool occupied: root.isOccupied(slot.workspaceId)
                 readonly property bool hovered: mouse.containsMouse
+                readonly property var icons: slot.focused ? root.appIcons : []
+                readonly property real iconsWidth: slot.icons.length
+                    * (root.appIconSize + root.appsSpacing)
 
-                // What the slot draws, gap aside.
-                readonly property real mark: {
+                // The mark alone, then the icons after it.
+                readonly property real shape: {
                     switch (root.style) {
                     case "bars": return root.barWidth
                     case "rings": return root.ringSize + 2
@@ -164,6 +214,7 @@ Rectangle {
                     default: return Math.max(root.pillHeight, glyph.implicitWidth + 2 * root.glyphPad)
                     }
                 }
+                readonly property real mark: slot.shape + slot.iconsWidth
 
                 Layout.preferredWidth: slot.shown ? slot.mark + root.slotSpacing : 0
                 Layout.preferredHeight: Theme.capsuleHeight
@@ -185,8 +236,9 @@ Rectangle {
                 Rectangle {
                     visible: root.style === "dots" || root.style === "bars"
                     anchors.centerIn: parent
+                    anchors.horizontalCenterOffset: -slot.iconsWidth / 2
                     width: root.style === "bars" ? root.barWidth
-                        : Math.max(0, parent.width - root.slotSpacing)
+                        : slot.shape
                     height: root.style === "dots" ? root.dotSize
                         : slot.focused ? 14 : slot.occupied ? 9 : 5
                     radius: Math.min(width, height) / 2
@@ -207,6 +259,7 @@ Rectangle {
                 Rectangle {
                     visible: root.style === "rings"
                     anchors.centerIn: parent
+                    anchors.horizontalCenterOffset: -slot.iconsWidth / 2
                     width: slot.focused ? root.ringSize + 2 : root.ringSize
                     height: width
                     radius: width / 2
@@ -236,22 +289,44 @@ Rectangle {
 
                 // The written styles: on the sliding pill when focused, in full
                 // when occupied, grey when empty.
-                Text {
-                    id: glyph
-
-                    visible: root.written
+                Row {
                     anchors.centerIn: parent
-                    text: root.written ? root.glyphOf(root.preview ? slot.workspaceId
-                        : HyprlandService.numberOn(slot.workspaceId, root.screenName)) : ""
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeSmall
-                    font.weight: Font.DemiBold
-                    font.features: { "tnum": 1 }
-                    color: slot.focused ? Theme.accentText
-                        : slot.hovered && !root.overWallpaper ? Theme.accent
-                        : slot.occupied ? Theme.text : root.dim
+                    spacing: root.appsSpacing
 
-                    Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+                    Item {
+                        visible: !root.written
+                        width: slot.shape
+                        height: 1
+                    }
+
+                    Text {
+                        id: glyph
+
+                        visible: root.written
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.written ? root.glyphOf(root.preview ? slot.workspaceId
+                            : HyprlandService.numberOn(slot.workspaceId, root.screenName)) : ""
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeSmall
+                        font.weight: Font.DemiBold
+                        font.features: { "tnum": 1 }
+                        color: slot.focused ? Theme.accentText
+                            : slot.hovered && !root.overWallpaper ? Theme.accent
+                            : slot.occupied ? Theme.text : root.dim
+
+                        Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+                    }
+
+                    Repeater {
+                        model: slot.icons
+
+                        IconImage {
+                            required property string modelData
+                            anchors.verticalCenter: parent.verticalCenter
+                            implicitSize: root.appIconSize
+                            source: modelData
+                        }
+                    }
                 }
 
                 // Fills the slot, gap included; a 6 px target is too small.
@@ -262,6 +337,76 @@ Rectangle {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: HyprlandService.focus(slot.workspaceId)
+                }
+            }
+        }
+
+        Repeater {
+            model: root.specialNames
+
+            Rectangle {
+                id: special
+
+                required property string modelData
+                readonly property bool opened: root.openSpecial === special.modelData
+                readonly property var windows: HyprlandService.specialClientsOf(special.modelData)
+                readonly property var icons: root.iconsFor(special.windows)
+                readonly property string shortName: special.modelData.slice(8)
+                readonly property string label: special.shortName === "scratchpad"
+                    ? Tr.t("Scratchpad") : special.shortName
+
+                Layout.leftMargin: root.slotSpacing + 2
+                Layout.rightMargin: root.slotSpacing
+                Layout.alignment: Qt.AlignVCenter
+                implicitWidth: specialRow.implicitWidth + 2 * root.glyphPad
+                implicitHeight: root.pillHeight
+                radius: height / 2
+                color: Qt.alpha(Theme.accent, special.opened ? 0.25 : 0.08)
+                border.color: special.opened ? Theme.accent : Theme.islandRim
+                border.width: 1
+
+                Row {
+                    id: specialRow
+                    anchors.centerIn: parent
+                    spacing: root.appsSpacing
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: special.label
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeSmall
+                        font.weight: Font.DemiBold
+                        color: special.opened ? Theme.accent : Theme.text
+                    }
+
+                    Repeater {
+                        model: special.icons
+                        IconImage {
+                            required property string modelData
+                            anchors.verticalCenter: parent.verticalCenter
+                            implicitSize: root.appIconSize
+                            source: modelData
+                        }
+                    }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: mouse => {
+                        if (mouse.button === Qt.LeftButton) {
+                            HyprlandService.toggleSpecial(special.modelData)
+                        } else {
+                            // Only return a window belonging to this pad, never
+                            // a normal workspace's focused window or another pad.
+                            const focused = special.windows.find(client =>
+                                client.address === HyprlandService.focusedAddress)
+                            if (focused && root.activeId > 0)
+                                HyprlandService.moveClient(focused.address, root.activeId)
+                        }
+                    }
                 }
             }
         }

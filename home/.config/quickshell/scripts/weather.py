@@ -20,9 +20,11 @@ Any failure is reported as unavailable, never as a guessed value.
 """
 
 import json
+import os
 import subprocess
 import sys
 import urllib.parse
+from datetime import datetime
 
 ENDPOINT = "https://wttr.in/{place}?format=j1"
 TIMEOUT = 12
@@ -46,6 +48,31 @@ GLYPHS = [
 ]
 
 FALLBACK = ("󰖐", "󰖐")
+
+# KDE Breeze's full-colour weather icons, using wttr.in condition codes.
+ICONS = [
+    ({113}, "clear", "clear-night"),
+    ({116}, "few-clouds", "few-clouds-night"),
+    ({119}, "clouds", "clouds-night"),
+    ({122}, "overcast", "overcast"),
+    ({143}, "mist", "mist"),
+    ({248, 260}, "fog", "fog"),
+    ({176, 263, 266, 293, 296, 353}, "showers-scattered-day", "showers-scattered-night"),
+    ({299, 302, 305, 308, 356, 359}, "showers-day", "showers-night"),
+    ({281, 284, 311, 314, 317, 320, 350, 362, 365, 374, 377}, "freezing-rain-day", "freezing-rain-night"),
+    ({179, 227, 323, 326, 368}, "snow-scattered-day", "snow-scattered-night"),
+    ({230, 329, 332, 335, 338, 371}, "snow-day", "snow-night"),
+    ({182, 185}, "snow-rain", "snow-rain"),
+    ({200, 386, 389}, "storm-day", "storm-night"),
+    ({392, 395}, "snow-storm-day", "snow-storm-night"),
+]
+
+
+def icon(code, daytime):
+    for codes, day, night in ICONS:
+        if code in codes:
+            return day if daytime else night
+    return "clouds" if daytime else "clouds-night"
 
 
 def glyph(code, daytime):
@@ -71,37 +98,60 @@ def fetch(place):
     return json.loads(result.stdout)
 
 
+def daytime_now(current, today, local_clock=False):
+    """Use observation-local sun times; only automatic location may use our clock."""
+    try:
+        astronomy = today["astronomy"][0]
+        sunrise = datetime.strptime(astronomy["sunrise"], "%I:%M %p")
+        sunset = datetime.strptime(astronomy["sunset"], "%I:%M %p")
+    except (KeyError, IndexError, ValueError):
+        return True
+    try:
+        observed = datetime.strptime(current["localObsDateTime"].split(" ", 1)[1], "%I:%M %p")
+    except (KeyError, IndexError, ValueError):
+        if not local_clock:
+            return True
+        now = datetime.now()
+        observed = sunrise.replace(hour=now.hour, minute=now.minute)
+    return sunrise <= observed < sunset
+
+
 def report(place):
+    # wttr.in carries both sets: Celsius and km/h by default, Fahrenheit
+    # and mph when requested by the shell's weatherUnits setting.
+    us = os.environ.get("IMPASTO_WEATHER_UNITS") == "u"
+    degree = "F" if us else "C"
     data = fetch(place)
     current = data["current_condition"][0]
     area = data["nearest_area"][0]
     today = data["weather"][0]
 
     code = int(current["weatherCode"])
-    daytime = current["observation_time"] and True
-    # wttr.in reports observation time in UTC and `isdaytime` only per hour, so
-    # the day/night split comes from the hour blocks the day is made of.
-    hours = today["hourly"]
+    # By the observation's local time and today's sun, since wttr.in gives
+    # `isdaytime` only per hour block.
+    daytime = daytime_now(current, today, local_clock=not place.strip())
 
     return {
         "available": True,
         "place": area["areaName"][0]["value"],
         "region": area["country"][0]["value"],
-        "temperature": int(current["temp_C"]),
-        "feelsLike": int(current["FeelsLikeC"]),
+        "temperature": int(current[f"temp_{degree}"]),
+        "feelsLike": int(current[f"FeelsLike{degree}"]),
         "description": current["weatherDesc"][0]["value"].strip(),
         "glyph": glyph(code, daytime),
         "humidity": int(current["humidity"]),
-        "wind": int(current["windspeedKmph"]),
-        "low": int(today["mintempC"]),
-        "high": int(today["maxtempC"]),
+        "icon": icon(code, daytime),
+        "wind": int(current["windspeedMiles" if us else "windspeedKmph"]),
+        "low": int(today[f"mintemp{degree}"]),
+        "high": int(today[f"maxtemp{degree}"]),
         # Today and tomorrow, in wttr.in's three-hour steps, so the evening
         # still has a forecast.
         "hourly": [
             {
                 "hour": int(block["time"]) // 100,
-                "temperature": int(block["tempC"]),
+                "temperature": int(block[f"temp{degree}"]),
                 "glyph": glyph(int(block["weatherCode"]), 6 <= int(block["time"]) // 100 < 21),
+                "icon": icon(int(block["weatherCode"]), 6 <= int(block["time"]) // 100 < 21),
                 "rain": int(block["chanceofrain"]),
                 "tomorrow": day > 0,
             }

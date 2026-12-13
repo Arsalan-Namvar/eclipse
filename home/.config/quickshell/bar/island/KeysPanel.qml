@@ -13,6 +13,7 @@ import Quickshell
 
 import "../../theme"
 import "../../services"
+import "../../components"
 
 // A read-only sheet of key bindings: one field over one list, grouped, the
 // action on the left and the keys as caps on the right. The field narrows the
@@ -28,6 +29,7 @@ ColumnLayout {
 
     readonly property var entries: ShortcutService.sheetFind(field.text)
     readonly property int shown: root.entries.filter(entry => !entry.heading).length
+    onEntriesChanged: if (list) list.contentY = 0
 
     // Reloaded on open, so rebinds made since startup show up.
     Component.onCompleted: {
@@ -64,6 +66,13 @@ ColumnLayout {
             font.weight: Font.DemiBold
             color: Theme.text
         }
+    }
+
+    SegmentedControl {
+        visible: ShortcutService.sheetTabbed
+        options: ShortcutService.sheetTabs
+        current: ShortcutService.sheetTab
+        onSelected: id => ShortcutService.sheetTab = id
     }
 
     // ── FIELD ───────────────────────────────────────────────────────────────
@@ -106,15 +115,15 @@ ColumnLayout {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: field.text === ""
-                text: "Find a key, or what it does…"
+                text: Tr.t("Find a key, or what it does…")
                 color: Theme.textMuted
                 font: field.font
             }
         }
 
         Text {
-            text: field.text === "" ? `${ShortcutService.sheetCount} keys`
-                : `${root.shown} of ${ShortcutService.sheetCount}`
+            text: field.text === "" ? Tr.t("%1 keys").arg(ShortcutService.sheetCount)
+                : Tr.t("%1 of %2").arg(root.shown).arg(ShortcutService.sheetCount)
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeSmall
             color: Theme.textMuted
@@ -136,7 +145,7 @@ ColumnLayout {
         Text {
             anchors.centerIn: parent
             visible: root.entries.length === 0
-            text: HyprlandService.binds.length === 0 ? "Reading the keys…" : "No key does that."
+            text: HyprlandService.binds.length === 0 ? Tr.t("Reading the keys…") : Tr.t("No key does that.")
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeRegular
             color: Theme.textMuted

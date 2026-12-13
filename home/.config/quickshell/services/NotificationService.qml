@@ -29,6 +29,19 @@ Singleton {
     // Every notification that comes in, shown or not, by the program's name.
     signal received(string appName)
 
+    property var seenApplications: []
+    readonly property var applications: Array.from(new Set(root.seenApplications
+        .concat(root.history.map(entry => entry.appName))
+        .concat(Object.keys(SettingsService.notificationRules ?? ({})))))
+        .filter(name => !!name).sort((a, b) => a.localeCompare(b))
+
+    function ruleFor(app: string): string {
+        const rules = SettingsService.notificationRules ?? ({})
+        if (!Object.prototype.hasOwnProperty.call(rules, app)) return ""
+        const rule = rules[app]
+        return ["mute", "silent", "popup"].includes(rule) ? rule : ""
+    }
+
     // For notifications that do not set their own timeout.
     readonly property int defaultTimeout: SettingsService.notificationTimeout
 
@@ -63,9 +76,8 @@ Singleton {
         }
     }
 
-    // Each notification expires on its own clock from arrival, shown or not:
-    // one nobody closes would otherwise stay alive for the whole session.
-    // Expiring it closes it, so the island lets go through `closing` below.
+    // Popup timeouts leave listed notifications open for their history action.
+    // Unlisted (transient) notifications expire when their popup ends.
     readonly property Component lifetime: Component {
         Timer {
             running: true
@@ -76,14 +88,23 @@ Singleton {
         const timeout = root.timeoutFor(notification)
         if (timeout <= 0)
             return
-        const timer = root.lifetime.createObject(root, { interval: timeout })
+        let timer = root.lifetime.createObject(root, { interval: timeout })
         const done = () => {
-            if (timer)
-                timer.destroy()
+            if (!timer) return
+            const expired = timer
+            timer = null
+            expired.destroy()
         }
         timer.triggered.connect(() => {
-            if (notification)
-                notification.expire()
+            if (notification) {
+                const listed = root.history.some(entry => entry.live && entry.id === notification.id)
+                if (listed) {
+                    if (root.current === notification)
+                        root.dismiss()
+                } else {
+                    notification.expire()
+                }
+            }
             done()
         })
         notification.closed.connect(done)
@@ -126,6 +147,7 @@ Singleton {
     // notification by its id.
     function record(notification: var): var {
         const pixels = notification.image.startsWith("image://qsimage/")
+        const stem = `${Date.now()}-${notification.id}-${++root.pictureSequence}`
         return {
             id: notification.id,
             live: true,
@@ -133,19 +155,72 @@ Singleton {
             summary: notification.summary,
             body: notification.body,
             appName: notification.appName,
-            icon: notification.appIcon || notification.desktopEntry || "",
-            image: notification.image,
+            desktopEntry: notification.desktopEntry ?? "",
+            icon: root.keepPicture(notification.appIcon || notification.desktopEntry || "", `${stem}-icon`),
+            image: root.keepPicture(notification.image, `${stem}-image`),
             urgency: notification.urgency,
             lock: pixels ? root.retainer.createObject(root, { object: notification }) : null
         }
+    }
+
+    // Copy file-backed pictures before their sender deletes the temporary file.
+    readonly property string pictureDirectory: `${SettingsService.stateDirectory}/notification-pictures`
+    property int pictureSequence: 0
+
+    function pictureFile(source: string): string {
+        if (source.startsWith("file://")) {
+            try { return decodeURIComponent(source.slice(7)) } catch (error) { return "" }
+        }
+        if (source.startsWith("image://icon/")) return source.slice(13)
+        return source.startsWith("/") ? source : ""
+    }
+
+    function ownsPicture(file: string): bool {
+        return file.startsWith(`${root.pictureDirectory}/`)
+            && /^[0-9]+-[0-9]+-[0-9]+-(icon|image)(\.[A-Za-z0-9]+)?$/.test(file.slice(root.pictureDirectory.length + 1))
+    }
+
+    readonly property Component pictureReader: Component {
+        FileView { blockAllReads: true; preload: false; printErrors: false }
+    }
+    readonly property Component pictureWriter: Component {
+        FileView {
+            property bool written: false
+            blockWrites: true
+            preload: false
+            printErrors: false
+            onSaved: written = true
+        }
+    }
+
+    function keepPicture(source: string, stem: string): string {
+        const file = root.pictureFile(source)
+        if (file === "" || root.ownsPicture(file)) return source
+        const reader = root.pictureReader.createObject(root, { path: file })
+        const bytes = reader.data()
+        reader.destroy()
+        if (!bytes || bytes.byteLength === 0) return source
+        const extension = /\.[A-Za-z0-9]+$/.test(file) ? file.slice(file.lastIndexOf(".")) : ""
+        const copy = `${root.pictureDirectory}/${stem}${extension}`
+        const writer = root.pictureWriter.createObject(root, { path: copy })
+        writer.setData(bytes)
+        const written = writer.written
+        writer.destroy()
+        return written ? `file://${copy}` : source
+    }
+
+    function forgetPictures(entry: var): void {
+        const copies = [entry.icon ?? "", entry.image ?? ""]
+            .map(source => root.pictureFile(source)).filter(file => root.ownsPicture(file))
+        if (copies.length) Quickshell.execDetached(["rm", "-f", "--", ...copies])
     }
 
     // A sender's icon: the icon set's picture for it first, by the name it
     // gives, its desktop entry or its own name, so a sender handing in its
     // logo by path, or nothing, still looks like the rest; then that path.
     // "" when there is none.
-    function iconOf(named: string, appName: string): string {
-        const entry = appName ? DesktopEntries.heuristicLookup(appName) : null
+    function iconOf(named: string, appName: string, desktopEntry: string): string {
+        const entry = root.senderEntry(desktopEntry, appName)
         for (const name of [named, entry?.icon ?? "", appName.toLowerCase()]) {
             if (name === "" || name.includes("/"))
                 continue
@@ -153,11 +228,67 @@ Singleton {
             if (themed !== "")
                 return themed
         }
-        if (named.startsWith("/"))
-            return `file://${named}`
-        if (named.includes("://"))
-            return named
+        for (const source of [named, entry?.icon ?? ""]) {
+            if (source.startsWith("/"))
+                return `file://${source}`
+            if (source.includes("://"))
+                return source
+        }
         return ""
+    }
+
+    // Browsers identify the site on the body's first line, not in their app
+    // identity. Use its themed mark for the badge without changing the sender
+    // whose window or desktop entry a history click opens.
+    function siteIcon(body: string): string {
+        const host = (body ?? "").split("\n")[0].trim().toLowerCase()
+        if (!/^([a-z0-9-]+\.)+[a-z]{2,}$/.test(host))
+            return ""
+        const labels = host.split(".")
+        for (let first = 0; first < labels.length - 1; ++first) {
+            const themed = Theme.appIcon(labels.slice(first).join("."))
+            if (themed !== "") return themed
+        }
+        return Theme.appIcon(labels[labels.length - 2])
+    }
+
+    function senderEntry(desktopEntry: string, appName: string): var {
+        const id = (desktopEntry ?? "").trim().replace(/\.desktop$/i, "")
+        const entry = (id ? DesktopEntries.byId(id) ?? DesktopEntries.heuristicLookup(id) : null)
+            ?? (appName ? DesktopEntries.heuristicLookup(appName) : null)
+        if (entry) return entry
+        // heuristicLookup matches IDs and StartupWMClass, not display names.
+        const name = root.senderName(appName)
+        if (name === "") return null
+        return DesktopEntries.applications.values.find(app => root.senderName(app.name) === name) ?? null
+    }
+
+    function senderName(name: string): string {
+        return (name ?? "").trim().replace(/\.desktop$/i, "").toLowerCase()
+    }
+
+    // Exact identities only: prefix matching can focus another application
+    // (for example Firefox Developer Edition instead of Firefox).
+    function senderWindow(desktopEntry: string, appName: string): var {
+        const entry = root.senderEntry(desktopEntry, appName)
+        const names = (entry ? [entry.id, entry.startupClass, entry.name, desktopEntry]
+            : [desktopEntry, appName]).map(name => root.senderName(name)).filter(name => name !== "")
+        let best = null
+        for (const clients of [HyprlandService.clients, HyprlandService.specialClients]) {
+            for (const client of clients) {
+                if (!client.address) continue
+                const matches = [client.class ?? "", client.initialClass ?? ""].some(name => {
+                    if (name === "") return false
+                    return names.includes(root.senderName(name))
+                })
+                if (!matches) continue
+                if (client.address === HyprlandService.focusedAddress) return client
+                if (!best || (client.focusHistoryID ?? Number.MAX_SAFE_INTEGER)
+                        < (best.focusHistoryID ?? Number.MAX_SAFE_INTEGER))
+                    best = client
+            }
+        }
+        return best
     }
 
     // For a sender with no icon of its own: the icon set's notifications
@@ -197,14 +328,34 @@ Singleton {
         root.dismiss()
     }
 
-    // An entry in the history, clicked: its notification's default action,
-    // while the notification is still open.
+    // A live default action takes priority: it can open the exact browser tab.
+    // Otherwise focus the sender, or start it through its desktop entry.
     function open(entry: var): bool {
+        if (!entry) return false
         const action = root.defaultAction(root.openOf(entry))
-        if (!action)
-            return false
-        action.invoke()
+        if (action) {
+            action.invoke()
+            return true
+        }
+        const window = root.senderWindow(entry.desktopEntry ?? "", entry.appName ?? "")
+        if (window) {
+            const special = window.workspace?.name ?? ""
+            if (special.startsWith("special:") && !HyprlandService.monitors.some(
+                    monitor => monitor.specialWorkspace?.name === special))
+                HyprlandService.toggleSpecial(special)
+            HyprlandService.focusWindow(window.address)
+            return true
+        }
+        const sender = root.senderEntry(entry.desktopEntry ?? "", entry.appName ?? "")
+        if (!sender) return false
+        sender.execute()
         return true
+    }
+
+    function opens(entry: var): bool {
+        return !!entry && (root.defaultAction(root.openOf(entry)) !== null
+            || root.senderWindow(entry.desktopEntry ?? "", entry.appName ?? "") !== null
+            || root.senderEntry(entry.desktopEntry ?? "", entry.appName ?? "") !== null)
     }
 
     // ── ON THE ISLAND ───────────────────────────────────────────────────────
@@ -259,6 +410,7 @@ Singleton {
                 continue
             if (entry.lock)
                 entry.lock.destroy()
+            root.forgetPictures(entry)
             const open = root.openOf(entry)
             if (open) {
                 if (dismissed)
@@ -272,10 +424,18 @@ Singleton {
     }
 
     function present(notification: var): void {
+        const app = notification.appName ?? ""
+        if (app && !root.seenApplications.includes(app))
+            root.seenApplications = root.seenApplications.concat([app])
+        const rule = root.ruleFor(app)
         root.received(notification.appName ?? "")
+        if (rule === "mute") {
+            notification.dismiss()
+            return
+        }
 
         // A transient notification asks not to be kept.
-        if (!notification.transient) {
+        if (!notification.transient && rule !== "popup") {
             root.keep([root.record(notification)]
                 .concat(root.history)
                 .slice(0, root.historyLimit), false)
@@ -284,7 +444,7 @@ Singleton {
 
         // Critical notifications ignore do-not-disturb.
         const isCritical = notification.urgency === NotificationUrgency.Critical
-        if (root.doNotDisturb && !isCritical)
+        if (rule === "silent" || (root.doNotDisturb && !isCritical))
             return
 
         // Newest wins, except over a critical one. The newcomer is still
@@ -314,7 +474,7 @@ Singleton {
 
     function remove(entry: var): void {
         root.keep(root.history.filter(other => other !== entry), true)
-        if (root.current && root.current.id === entry.id)
+        if (entry.live && root.current && root.current.id === entry.id)
             root.dismiss()
     }
 
@@ -355,6 +515,7 @@ Singleton {
             summary: entry.summary,
             body: entry.body,
             appName: entry.appName,
+            desktopEntry: entry.desktopEntry ?? "",
             icon: entry.icon ?? "",
             image: entry.image.startsWith("image://qsimage/") ? "" : entry.image,
             urgency: entry.urgency

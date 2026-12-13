@@ -78,7 +78,7 @@ SettingsSection {
             return Tr.t("The remote did not answer")
         if (VersionService.behind === 0)
             return `${Tr.t("Up to date")} · ${Tr.t("checked at")} `
-                + Qt.formatTime(new Date(VersionService.checkedAt),
+                + Tr.date(new Date(VersionService.checkedAt),
                                 SettingsService.clockFormat)
         // What it would become is the Update row's, below it.
         return `${VersionService.behind} `
@@ -177,9 +177,9 @@ SettingsSection {
 
         // Strings missing from `Tr.qml` fall back to English.
         SettingGroup {
-            title: Tr.t("This window")
-            note: Tr.t("The language of this window.")
-            hint: Tr.t("Only the settings window is translated, and anything without a translation appears in English. Files the shell writes, such as generated themes, are always in English.")
+            title: Tr.t("Language")
+            note: Tr.t("The language of Settings and translated shell controls.")
+            hint: Tr.t("Text without a translation appears in English. Application and network names and external diagnostics are kept as supplied. Generated theme files remain in English.")
 
             SettingRow {
                 label: Tr.t("Language")

@@ -65,7 +65,7 @@ SettingsSection {
                 }
 
                 PreviewTile {
-                    caption: "Notch"
+                    caption: Tr.t("Notch")
                     selected: SettingsService.islandAttached
                     onPicked: SettingsService.set("islandAttached", true)
 
@@ -86,6 +86,16 @@ SettingsSection {
                 ToggleSwitch {
                     checked: SettingsService.islandSummary
                     onToggled: checked => SettingsService.set("islandSummary", checked)
+                }
+            }
+
+            SettingRow {
+                label: Tr.t("Music on the resting island")
+                reading: SettingsService.islandSpectrum ? Tr.t("Moving with the sound") : Tr.t("A still note")
+
+                ToggleSwitch {
+                    checked: SettingsService.islandSpectrum
+                    onToggled: checked => SettingsService.set("islandSpectrum", checked)
                 }
             }
 
@@ -115,7 +125,7 @@ SettingsSection {
 
                         Text {
                             anchors.centerIn: parent
-                            text: Qt.formatDateTime(clock.date, SettingsService.clockShowsSeconds
+                            text: Tr.date(clock.date, SettingsService.clockShowsSeconds
                                 ? formatTile.modelData.id.replace("mm", "mm:ss")
                                 : formatTile.modelData.id)
                             font.family: Theme.fontFamily
@@ -239,6 +249,64 @@ SettingsSection {
                 implicitHeight: 30
                 enabled: NotificationService.history.length > 0
                 onClicked: NotificationService.clearHistory()
+            }
+        }
+    }
+
+    SettingGroup {
+        visible: root.tab === "notifications" && appRules.count > 0
+        title: Tr.t("Per application")
+        note: Tr.t("Rules affect new notifications, including critical ones. Transient notifications are never kept.")
+
+        Repeater {
+            id: appRules
+            model: ScriptModel { values: NotificationService.applications }
+
+            SettingRow {
+                id: appRow
+                required property string modelData
+                readonly property string rule: NotificationService.ruleFor(appRow.modelData)
+                label: appRow.modelData
+                reading: appRow.rule === "mute" ? Tr.t("Closed unseen")
+                    : appRow.rule === "silent" ? Tr.t("Kept in history, no popup")
+                    : appRow.rule === "popup" ? Tr.t("Popup only, no history")
+                    : Tr.t("Normal delivery")
+
+                SegmentedControl {
+                    options: [
+                        { id: "", label: Tr.t("Default") },
+                        { id: "mute", label: Tr.t("Mute") },
+                        { id: "silent", label: Tr.t("Silent") },
+                        { id: "popup", label: Tr.t("Popup only") }
+                    ]
+                    current: appRow.rule
+                    onSelected: id => {
+                        const rules = Object.assign({}, SettingsService.notificationRules)
+                        Object.defineProperty(rules, appRow.modelData, { value: id, enumerable: true, configurable: true })
+                        if (id === "") delete rules[appRow.modelData]
+                        SettingsService.set("notificationRules", rules)
+                    }
+                }
+            }
+        }
+    }
+
+    SettingGroup {
+        visible: root.tab === "notifications"
+        title: Tr.t("Changes of state")
+        note: Tr.t("Say what changed when the microphone, a radio, a lock key or the like is switched.")
+        hint: Tr.t("As a notification, changes without a level follow Do not disturb and are not kept. Volume and brightness stay on the island. Off also hides volume, brightness and charging readouts.")
+
+        SettingRow {
+            label: Tr.t("Shown")
+            SegmentedControl {
+                options: [
+                    { id: "island", label: Tr.t("On the island") },
+                    { id: "notification", label: Tr.t("As a notification") },
+                    { id: "off", label: Tr.t("Off") }
+                ]
+                current: SettingsService.osdStyle
+                onSelected: id => SettingsService.set("osdStyle", id)
             }
         }
     }

@@ -26,6 +26,29 @@ SettingsSection {
 
     Component.onCompleted: FontService.load()
 
+    // Retained writers in theme_manager.py; null keeps every target enabled.
+    readonly property var themeApplications: [
+        { id: "terminal", label: "kitty" }, { id: "omp", label: "OMP" },
+        { id: "btop", label: "btop" }, { id: "cava", label: "cava" },
+        { id: "yazi", label: "yazi" }, { id: "nvim", label: "Neovim" },
+        { id: "imv", label: "imv" }, { id: "gtk", label: "GTK" },
+        { id: "strata", label: "Strata" },
+        { id: "nautilus", label: Tr.t("Nautilus folder icons") },
+        { id: "qt", label: Tr.t("Qt and KDE") }, { id: "telegram", label: "Telegram" },
+        { id: "spotify", label: "Spotify" }, { id: "zen", label: "Zen" }
+    ]
+
+    function themeTargetOn(id: string): bool {
+        const targets = SettingsService.themeTargets
+        return SettingsService.shapeOf(targets) !== "list" || targets.indexOf(id) >= 0
+    }
+
+    function setThemeTarget(id: string, on: bool): void {
+        const kept = root.themeApplications.map(app => app.id)
+            .filter(name => name === id ? on : root.themeTargetOn(name))
+        SettingsService.set("themeTargets", kept.length === root.themeApplications.length ? null : kept)
+    }
+
     // ── WALLPAPER ───────────────────────────────────────────────────────────
 
     ColumnLayout {
@@ -42,7 +65,7 @@ SettingsSection {
 
             SettingRow {
                 label: Tr.t("Theme and wallpaper")
-                reading: Theme.activeName
+                reading: Tr.t(Theme.activeName)
 
                 PillButton {
                     text: Tr.t("Open")
@@ -81,6 +104,32 @@ SettingsSection {
                             anchors.centerIn: parent
                             effect: transitionTile.modelData.id
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    ColumnLayout {
+        Layout.fillWidth: true
+        visible: root.tab === "wallpaper"
+
+        SettingGroup {
+            title: Tr.t("Applications")
+            note: Tr.t("The programs the palette is written to.")
+            hint: Tr.t("Turn an application off to leave its palette, font and native background files alone. This does not restore an older theme. Turn it back on to apply the current palette immediately.")
+
+            Repeater {
+                model: root.themeApplications
+
+                SettingRow {
+                    id: applicationRow
+                    required property var modelData
+                    label: applicationRow.modelData.label
+
+                    ToggleSwitch {
+                        checked: root.themeTargetOn(applicationRow.modelData.id)
+                        onToggled: checked => root.setThemeTarget(applicationRow.modelData.id, checked)
                     }
                 }
             }
@@ -137,7 +186,7 @@ SettingsSection {
                     Layout.preferredHeight: 132
                     families: FontService.sans
                     current: SettingsService.fontFamily
-                    sample: "The quick brown fox 0123"
+                    sample: Tr.t("The quick brown fox 0123")
                     onPicked: family => SettingsService.set("fontFamily", family)
                 }
             }

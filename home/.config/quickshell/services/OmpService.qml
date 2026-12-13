@@ -4,6 +4,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
+import "../theme"
+
 Singleton {
     id: root
 
@@ -37,8 +39,8 @@ Singleton {
         && root.selected?.context?.percent !== undefined
         ? Math.max(0, Math.min(1, root.selected.context.percent / 100)) : 0
     readonly property string figure: !root.selectedId ? "OMP"
-        : root.state === "disconnected" ? root.state
-        : typeof root.selected?.context?.percent === "number" ? `${Math.round(root.selected.context.percent)}%` : root.state
+        : root.state === "disconnected" ? Tr.tIn("omp", root.state)
+        : typeof root.selected?.context?.percent === "number" ? `${Math.round(root.selected.context.percent)}%` : Tr.tIn("omp", root.state)
 
     function select(id: string): void {
         const row = root.sessions.find(entry => entry.id === id)
@@ -67,7 +69,7 @@ Singleton {
     }
 
     function count(value: var): string {
-        return typeof value === "number" && isFinite(value) ? Math.round(value).toLocaleString(Qt.locale(), "f", 0) : "Unavailable"
+        return typeof value === "number" && isFinite(value) ? Math.round(value).toLocaleString(Qt.locale(Tr.language), "f", 0) : Tr.t("Unavailable")
     }
 
     readonly property Timer poller: Timer {

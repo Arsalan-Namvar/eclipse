@@ -35,6 +35,17 @@ hl.config({
     },
 })
 
+-- ── RENDER ──────────────────────────────────────────────────────────────────
+
+hl.config({
+    render = {
+        -- Avoid a display-mode switch on fullscreen entry/exit for SDR content.
+        -- Explicit HDR monitor configuration remains available.
+        cm_auto_hdr = 0,
+    },
+})
+
+
 
 -- ── DECORATION ──────────────────────────────────────────────────────────────
 

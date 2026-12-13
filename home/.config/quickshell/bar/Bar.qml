@@ -48,10 +48,24 @@ PanelWindow {
     // Named for the blur behind it (`windowrules.lua`), which shows only
     // through a ground that is not solid.
     WlrLayershell.namespace: "impasto-bar"
-    // A request for root rises over a full-screen window, which covers the
-    // top layer; the bar goes back down once it is answered.
+    // Authentication and readouts may rise above fullscreen applications.
+    // Keep an outgoing readout above them until its slide completes, but
+    // never transfer that priority to a panel or notification.
     WlrLayershell.layer: island.state.openPanel === "auth" && island.expanded
+        || root.covered && (root.readout || root.readoutLeaving
+            && island.state.layer === island.state.layerModules)
         ? WlrLayer.Overlay : WlrLayer.Top
+
+    readonly property bool readout: island.state.layer === island.state.layerOsd
+    property bool readoutLeaving: false
+    onReadoutChanged: if (root.readout) root.readoutLeaving = true
+    readonly property Connections readoutWatch: Connections {
+        target: face
+        function onYChanged(): void {
+            if (!root.readout && face.y <= -2 * root.collapsedHeight)
+                root.readoutLeaving = false
+        }
+    }
     // What is drawn here takes the island's glass (`Theme.surfaceIn`).
     readonly property bool glassy: true
     readonly property string groundStyle: Theme.surfaceStyle
@@ -233,8 +247,44 @@ PanelWindow {
 
     // Zen (`barHidden`): the bar waits above the screen and the island comes
     // down only for what it has to show — a panel, a notification, a
-    // transient — with the sides left up there.
-    readonly property bool zen: SettingsService.barHidden
+    // transient — with the sides left up there. Fullscreen is automatically
+    // zen; only the readout rises over the covering window.
+    readonly property bool covered: !!root.screen && DesktopService.coveredOn(root.screen.name)
+    readonly property bool zen: SettingsService.barHidden || root.covered
+        || (root.autohide && !root.edgePeek && !root.panelOpen)
+
+    readonly property bool autohide: SettingsService.barAutohide
+    property bool edgePeek: false
+    readonly property bool panelOpen: island.state.layer === island.state.layerPanel
+    readonly property bool edgeArmed: root.autohide && !SettingsService.barHidden
+        && !root.covered && root.painted && !DesktopService.editing && !LockService.locked
+    onEdgeArmedChanged: if (!root.edgeArmed) {
+        edgeReveal.stop()
+        edgeRetract.stop()
+        root.edgePeek = false
+    }
+
+    // Keep input on the visible capsules only, not the gaps between them.
+    readonly property bool narrowBand: root.autohide && !SettingsService.barHidden && !root.edgeToEdge
+    readonly property bool sidesLive: root.narrowBand && !root.inert && !root.zen && !root.sidesAway
+    readonly property point leftAt: {
+        void face.y; void sides.x; void leftZone.x; void leftZone.y
+        return leftZone.mapToItem(null, 0, 0)
+    }
+    readonly property point rightAt: {
+        void face.y; void sides.x; void rightZone.x; void rightZone.y
+        return rightZone.mapToItem(null, 0, 0)
+    }
+
+    HoverHandler {
+        enabled: root.edgeArmed
+        onHoveredChanged: {
+            if (hovered) { edgeRetract.stop(); edgeReveal.restart() }
+            else { edgeReveal.stop(); edgeRetract.restart() }
+        }
+    }
+    Timer { id: edgeReveal; interval: 60; onTriggered: root.edgePeek = true }
+    Timer { id: edgeRetract; interval: 300; onTriggered: root.edgePeek = false }
     readonly property bool called: island.state.layer !== island.state.layerModules
         && island.state.layer !== island.state.layerSummary
     readonly property bool away: root.zen && !root.called
@@ -244,12 +294,30 @@ PanelWindow {
         // In zen the band is empty, and only the island's shape takes input.
         height: root.inert ? 0
             : root.wholeScreen ? root.height
-            : root.zen ? 0 : root.collapsedHeight
+            : (root.zen || root.narrowBand) ? 0 : root.collapsedHeight
 
         Region {
             x: root.shapeLeft
             width: root.inert ? 0 : root.shapeRight - root.shapeLeft
             height: root.islandTopMargin + island.height + 12
+        }
+
+        Region {
+            x: root.leftAt.x
+            y: root.leftAt.y
+            width: root.sidesLive ? leftZone.width : 0
+            height: root.sidesLive ? leftZone.height : 0
+        }
+        Region {
+            x: root.rightAt.x
+            y: root.rightAt.y
+            width: root.sidesLive ? rightZone.width : 0
+            height: root.sidesLive ? rightZone.height : 0
+        }
+        // Independent of inert: a hidden bar still needs its reveal strip.
+        Region {
+            width: root.edgeArmed ? root.width : 0
+            height: root.edgeArmed ? 3 : 0
         }
     }
 
@@ -293,6 +361,15 @@ PanelWindow {
     // (`ModuleService.activate`). Clicking the open module again closes it; any
     // other replaces it.
     function activate(id: string): void {
+        if (id === "media" && SettingsService.mediaDesign === "panel") {
+            if (island.state.openPanel === "player") {
+                root.dismiss()
+                return
+            }
+            ModuleService.close()
+            island.open("player")
+            return
+        }
         if (ModuleService.openId === id) {
             root.dismiss()
             return
@@ -379,7 +456,10 @@ PanelWindow {
         }
 
         Behavior on y {
-            NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing }
+            NumberAnimation {
+                duration: root.autohide ? Theme.durationFast : Theme.durationMedium
+                easing.type: Theme.easing
+            }
         }
 
         // ── SHADOW ──────────────────────────────────────────────────────────────
@@ -1038,5 +1118,138 @@ PanelWindow {
                 }
             }
         }
+    }
+
+    // ── HOVER CARD ──────────────────────────────────────────────────────────
+    //
+    // A piece's name and value in a card under it (`ModuleService.peek…`,
+    // `SettingsService.chipHover`). In the island and bezel styles the bar is
+    // one band, so the card is a tab that grows down out of the band's lower
+    // edge, in the band's colour and joined to it by two fillets. In the
+    // grouped and spread styles, with their capsules or without, a piece has
+    // no wide edge to join, so the card hangs free a little below it, as a
+    // pill in the capsules' ground and rim. Either way it stays inside the
+    // bar's width. On this screen's bar only, and not while the island is
+    // open; no input of its own.
+    Item {
+        id: peek
+
+        readonly property Item source: ModuleService.peekSource
+        readonly property bool mine: peek.source !== null && peek.source.QsWindow.window === root
+            && !island.expanded
+        readonly property bool joined: root.unified
+        property real anchorX: 0
+        property real edgeY: 0
+        property string label: ""
+        readonly property int fillet: 10
+        readonly property real fullHeight: 30
+        readonly property real margin: 6
+        readonly property real gap: 6
+        readonly property color ground: peek.joined ? island.surfaceColor : Theme.islandGround
+
+        // The band's extent, for the joined tab.
+        property real shapeStart: 0
+        property real shapeEnd: 0
+        property real shapeRadius: 0
+
+        onMineChanged: peek.place()
+        onSourceChanged: peek.place()
+
+        function place(): void {
+            // sourceChanged can arrive before the derived mine binding updates.
+            const source = peek.source
+            if (!source || source.QsWindow.window !== root || island.expanded)
+                return
+            const centre = source.mapToItem(null, source.width / 2, 0)
+            peek.anchorX = centre.x
+            if (peek.joined) {
+                peek.edgeY = band.mapToItem(null, 0, band.height).y
+                peek.shapeStart = root.bandX
+                peek.shapeEnd = root.bandX + root.bandWidth
+                peek.shapeRadius = band.radius
+            } else {
+                peek.edgeY = source.mapToItem(null, 0, source.height).y + peek.gap
+            }
+            peek.label = ModuleService.peekText
+        }
+
+        // The value moves while the card is up: a scroll on the volume.
+        readonly property string liveText: ModuleService.peekText
+        onLiveTextChanged: if (peek.mine && peek.liveText !== "") peek.label = peek.liveText
+
+        // Centred under the piece. Joined: kept on the straight part of the
+        // band's lower edge, clear of its rounded ends, so the fillets meet a
+        // flat line. Always: inside the bar's width.
+        readonly property real centred: peek.anchorX - peek.width / 2
+        readonly property real minX: peek.joined ? peek.shapeStart + peek.shapeRadius + peek.fillet : peek.margin
+        readonly property real maxX: peek.joined
+            ? peek.shapeEnd - peek.shapeRadius - peek.fillet - peek.width
+            : root.width - peek.margin - peek.width
+
+        z: 100
+        x: Math.max(peek.margin, Math.min(root.width - peek.margin - peek.width,
+            peek.maxX < peek.minX ? peek.centred : Math.max(peek.minX, Math.min(peek.maxX, peek.centred))))
+        y: peek.edgeY
+        width: Math.min(peekText.implicitWidth + 28, Math.max(0, root.width - 2 * peek.margin))
+        // The joined tab grows out of the band; the free pill fades in where
+        // it hangs.
+        height: peek.mine || !peek.joined ? peek.fullHeight : 0
+        opacity: peek.mine || peek.joined ? 1 : 0
+        visible: peek.height > 0.5 && peek.opacity > 0.01
+        clip: true
+
+        Behavior on height { NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing } }
+        Behavior on opacity { NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing } }
+
+        Rectangle {
+            width: parent.width
+            height: peek.fullHeight
+            color: peek.ground
+            topLeftRadius: peek.joined ? 0 : 12
+            topRightRadius: peek.joined ? 0 : 12
+            bottomLeftRadius: 12
+            bottomRightRadius: 12
+            border.width: peek.joined ? 0 : 1
+            border.color: Theme.islandRim
+        }
+
+        Text {
+            id: peekText
+
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: (peek.fullHeight - height) / 2 - 1
+            opacity: Math.min(1, peek.height / peek.fullHeight)
+            width: Math.max(0, parent.width - 28)
+            horizontalAlignment: Text.AlignHCenter
+            elide: Text.ElideRight
+            text: peek.label
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeSmall
+            font.weight: Font.DemiBold
+            font.features: { "tnum": 1 }
+            color: Theme.text
+        }
+    }
+
+    // Where the joined tab meets the band: a concave fillet either side.
+    NotchFillet {
+        x: peek.x - width
+        y: peek.edgeY
+        width: peek.fillet
+        height: Math.min(peek.fillet, peek.height)
+        visible: peek.visible && peek.joined
+        mirrored: true
+        color: peek.ground
+        z: 100
+    }
+
+    NotchFillet {
+        x: peek.x + peek.width
+        y: peek.edgeY
+        width: peek.fillet
+        height: Math.min(peek.fillet, peek.height)
+        visible: peek.visible && peek.joined
+        color: peek.ground
+        z: 100
     }
 }

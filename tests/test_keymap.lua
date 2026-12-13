@@ -48,4 +48,27 @@ local collision = keymap.migrate({ ["Personal · Command"] = "SUPER + comma" }, 
 assert(collision["Shell · Open settings"] == "", "custom comma action must win without firing Settings too")
 assert(keymap.defaults()["Shell · Open settings"] == "SUPER + comma")
 
+local customized = { ["Shell · Open the notes"] = "alt + meta + left",
+    ["Shell · Capture a region"] = "", ["Shell · Open settings"] = "SUPER + ALT + S" }
+local resolved = keymap.migrate(customized, keymap.version)
+assert(resolved["Screens · Focus the screen left"] == "", "current profiles must release colliding defaults")
+assert(resolved["Shell · Open the notes"] == customized["Shell · Open the notes"], "saved chord must win")
+assert(resolved["Shell · Capture a region"] == "", "explicit unbinding must survive collision resolution")
+assert(resolved["Shell · Open settings"] == customized["Shell · Open settings"], "current customization must not be remigrated")
+assert(customized["Screens · Focus the screen left"] == nil, "collision resolution must not mutate input")
+local plain = keymap.load("/dev/null")
+assert(plain["Screens · Focus the screen left"] == "SUPER + ALT + left", "no profile must retain default focus chord")
+assert(plain["Screens · Move the window to the screen left"] == "SUPER + ALT + SHIFT + left", "no profile must retain default move chord")
+local explicit = keymap.migrate({ ["Shell · Open the notes"] = "SUPER + ALT + left",
+    ["Screens · Focus the screen left"] = "SUPER + ALT + left" }, keymap.version)
+assert(explicit["Screens · Focus the screen left"] == "SUPER + ALT + left", "explicit saved assignments must not be silently discarded")
+
+local optional = { "Shell · Open the media panel", "Shell · Open Wi-Fi",
+    "Shell · Open Bluetooth", "Shell · Open sound", "Shell · Dismiss the notification" }
+for _, description in ipairs(optional) do
+    assert(plain[description] == "", "new quick access must not claim a key")
+    local saved = keymap.migrate({ [description] = "SUPER + ALT + F10" }, keymap.version)
+    assert(saved[description] == "SUPER + ALT + F10", "optional shortcut customization must survive")
+end
+
 print("Keyboard migration: legacy cutover, custom precedence, retirement, version and first-boot TSV passed")

@@ -53,7 +53,7 @@ Item {
 
     // ── CHIP ────────────────────────────────────────────────────────────────
 
-    // Ring face: the artwork as a disc inside a ring driven by loudness. The
+    // The existing loudness ring surrounds the shared artwork shape. The
     // title is the figure, drawn by `ChipFace`.
     Component {
         id: chip
@@ -83,35 +83,13 @@ Item {
                     sweepDuration: 90
                 }
 
-                // ClippingRectangle, because `clip` is rectangular and would
-                // square the artwork's corners.
-                ClippingRectangle {
+                CoverArt {
                     anchors.centerIn: parent
                     width: chipRoot.artSize
                     height: chipRoot.artSize
-                    radius: width / 2
-                    // None behind a picture: a player may send its logo on transparency.
-                    color: chipArt.visible ? "transparent" : Theme.surfaceHoverIn(QsWindow.window)
-
-                    Image {
-                        id: chipArt
-                        anchors.fill: parent
-                        source: MediaService.artUrl
-                        visible: source != "" && status === Image.Ready
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        sourceSize.width: 44
-                        sourceSize.height: 44
-                    }
-
-                    Text {
-                        anchors.centerIn: parent
-                        visible: !chipArt.visible
-                        text: "󰎇"
-                        font.family: Theme.fontMono
-                        font.pixelSize: Math.round(chipRoot.artSize * 0.55)
-                        color: Theme.indicator
-                    }
+                    sourceEdge: 44
+                    fallbackSize: Math.round(chipRoot.artSize * 0.55)
+                    fallbackColor: Theme.indicator
                 }
             }
         }
@@ -133,33 +111,11 @@ Item {
             title: MediaService.title !== "" ? MediaService.title : MediaService.identity
             subtitle: MediaService.artist !== "" ? MediaService.artist : MediaService.identity
 
-            // ClippingRectangle, because `clip` is rectangular and would
-            // square the artwork's corners.
-            mark: ClippingRectangle {
+            mark: CoverArt {
                 anchors.fill: parent
-                radius: width * Theme.pictureCorner
-                // None behind a picture: a player may send its logo on transparency.
-                color: art.visible ? "transparent" : Theme.surfaceHoverIn(QsWindow.window)
-
-                Image {
-                    id: art
-                    anchors.fill: parent
-                    source: MediaService.artUrl
-                    visible: source != "" && status === Image.Ready
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    sourceSize.width: 2 * Theme.cardMark
-                    sourceSize.height: 2 * Theme.cardMark
-                }
-
-                Text {
-                    anchors.centerIn: parent
-                    visible: !art.visible
-                    text: "󰎇"
-                    font.family: Theme.fontMono
-                    font.pixelSize: 20
-                    color: Theme.indicator
-                }
+                sourceEdge: 2 * Theme.cardMark
+                fallbackSize: 20
+                fallbackColor: Theme.indicator
             }
 
             // ── PROGRESS ────────────────────────────────────────────────────

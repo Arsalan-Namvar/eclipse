@@ -20,10 +20,13 @@ without paying Python's start-up on every tick. The sampling interval is set
 here either way, not by however often the caller happens to ask.
 """
 
+import fcntl
 import glob
 import json
 import os
 import shutil
+import socket
+import struct
 import subprocess
 import sys
 import time
@@ -73,6 +76,42 @@ def network_bytes():
             received += int(fields[0])
             transmitted += int(fields[8])
     return received, transmitted
+
+
+def route():
+    """Lowest-metric usable IPv4 default route and its primary IPv4 address.
+
+    This is route metadata, not the scope of the aggregate traffic counters.
+    No route does not imply offline: IPv6-only links have no entry here.
+    """
+    interface = ""
+    metric = None
+    for line in read("/proc/net/route").splitlines()[1:]:
+        fields = line.split()
+        if len(fields) < 8 or fields[1] != "00000000" or fields[7] != "00000000":
+            continue
+        try:
+            flags = int(fields[3], 16)
+            priority = int(fields[6])
+        except ValueError:
+            continue
+        # RTF_UP and not RTF_REJECT; a gateway is optional (e.g. PPP).
+        if not flags & 0x1 or flags & 0x200:
+            continue
+        if metric is None or priority < metric:
+            interface, metric = fields[0], priority
+
+    address = ""
+    if interface:
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+                # SIOCGIFADDR reads locally; it sends no network traffic.
+                packed = fcntl.ioctl(probe.fileno(), 0x8915,
+                                     struct.pack("256s", interface.encode()))
+            address = socket.inet_ntoa(packed[20:24])
+        except OSError:
+            pass  # The route can exist without an assigned IPv4 address.
+    return {"interface": interface, "address": address}
 
 
 def memory():
@@ -187,6 +226,11 @@ def report(before, after, slow=None):
         "network": {
             "down": max(0, int((second_net[0] - first_net[0]) / span)),
             "up": max(0, int((second_net[1] - first_net[1]) / span)),
+            # Current non-loopback interfaces' counters, not a boot total:
+            # interfaces can disappear or their counters can reset.
+            "received": second_net[0],
+            "sent": second_net[1],
+            **route(),
         },
         "temperature": slow["temperature"],
         "uptime": int(float(uptime[0])) if uptime else 0,

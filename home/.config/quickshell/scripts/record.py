@@ -39,6 +39,12 @@ SHAPES = ("screen", "region", "window")
 
 STAMP = "%Y-%m-%d-%H%M%S"
 
+
+def suffix():
+    """Use the shell's suffix, including an explicit empty one for time alone."""
+    return os.environ.get("IMPASTO_CAPTURE_SUFFIX", "_impasto")
+
+
 # Where the pid and the path live while a take is running. The runtime
 # directory, so a reboot cannot leave a stale one behind.
 STATE = "impasto-recording.json"
@@ -124,6 +130,11 @@ def monitor_source():
 
 def command_for(tool, geometry, path, audio, output=""):
     command = [tool, "-f", str(path)]
+    if tool == "wf-recorder":
+        # Damage-only capture can leave an unchanged screen with one packet
+        # and zero duration, which players cannot decode. Keep frames flowing
+        # until stop so even a static take has a playable video timeline.
+        command.append("--no-damage")
     if geometry:
         command += ["-g", geometry]
     elif output:
@@ -182,7 +193,7 @@ def start(geometry, audio, shape, output=""):
     except OSError as error:
         report(error=f"Cannot write to {folder}: {error}")
         return
-    path = folder / f"{datetime.now().strftime(STAMP)}_impasto.mp4"
+    path = folder / f"{datetime.now().strftime(STAMP)}{suffix()}.mp4"
 
     process = None
     for tool in tools_found:

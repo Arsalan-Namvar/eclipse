@@ -17,10 +17,10 @@ import "../theme"
 
 // Application index and launcher query logic.
 //
-// The first character selects the mode: plain text searches applications, and
-// a sigil switches to calculator, shell entries (`>`), windows, timer,
-// clipboard or emoji. Modes are explicit so `100` or `5:30` is never misread as a sum
-// or a duration.
+// The first character selects the mode: plain text searches applications and
+// offers sums and actions on the text; a sigil switches explicitly to calculator,
+// shell entries (`>`), windows, timer, clipboard or emoji. A bare number or a
+// name is not a sum, and durations still need the timer's prefix.
 QtObject {
     id: root
 
@@ -30,29 +30,29 @@ QtObject {
     // (`SettingsService.launcherPrefixDefaults`).
     readonly property var modes: [
         { id: "calculate", prefix: SettingsService.launcherPrefix("calculate"),
-          label: "Calculate", icon: "󰃬",
-          hint: "Work something out",  empty: "An expression — 12 * 34, (5 + 5) / 2" },
+          label: Tr.t("Calculate"), icon: "󰃬",
+          hint: Tr.t("Work something out"), empty: Tr.t("An expression — 12 * 34, (5 + 5) / 2") },
         { id: "desk",      prefix: SettingsService.launcherPrefix("desk"),
-          label: "Desk",      icon: "󰍜",
-          hint: "Open a panel or an action",
-          empty: "Nothing on the desk by that name" },
+          label: Tr.t("Desk"), icon: "󰍜",
+          hint: Tr.t("Open a panel or an action"),
+          empty: Tr.t("Nothing on the desk by that name") },
         { id: "windows",   prefix: SettingsService.launcherPrefix("windows"),
-          label: "Windows",   icon: "󰖯",
-          hint: "Find an open window", empty: "No window by that name is open" },
+          label: Tr.t("Windows"), icon: "󰖯",
+          hint: Tr.t("Find an open window"), empty: Tr.t("No window by that name is open") },
         { id: "timer",     prefix: SettingsService.launcherPrefix("timer"),
-          label: "Timer",     icon: "󰔟",
-          hint: "Start a countdown",   empty: "A duration — 25m, 90s, 1:30" },
+          label: Tr.t("Timer"), icon: "󰔟",
+          hint: Tr.t("Start a countdown"), empty: Tr.t("A duration — 25m, 90s, 1:30") },
         { id: "clipboard", prefix: SettingsService.launcherPrefix("clipboard"),
-          label: "Clipboard", icon: "󰅍",
-          hint: "Copy something again",
+          label: Tr.t("Clipboard"), icon: "󰅍",
+          hint: Tr.t("Copy something again"),
           empty: ClipboardService.entries.length === 0
-              ? "Nothing has been copied yet" : "Nothing copied says that" },
+              ? Tr.t("Nothing has been copied yet") : Tr.t("Nothing copied says that") },
         { id: "emoji",     prefix: SettingsService.launcherPrefix("emoji"),
-          label: "Emoji",     icon: "󰇲",
-          hint: "Copy an emoji",       empty: "No emoji by that name" },
-        { id: "apps",      prefix: "",  label: "Apps",      icon: "󰀻",
-          hint: "Search applications",
-          empty: `No application matches. Type ${SettingsService.launcherPrefix("desk")} for what the shell itself can do.` }
+          label: Tr.t("Emoji"), icon: "󰇲",
+          hint: Tr.t("Copy an emoji"), empty: Tr.t("No emoji by that name") },
+        { id: "apps",      prefix: "",  label: Tr.t("Apps"), icon: "󰀻",
+          hint: Tr.t("Search applications"),
+          empty: Tr.t("No application matches. Type %1 for what the shell itself can do.").arg(SettingsService.launcherPrefix("desk")) }
     ]
 
     function modeFor(query: string): var {
@@ -76,6 +76,42 @@ QtObject {
     property string query: ""
 
     readonly property var results: root.search(root.query)
+
+    // Eligibility is independent of panel sizing: fixed-height panels may fit
+    // more rows than the configured fit-to-results limit.
+    readonly property bool indexed: root.order === "alphabetical"
+        && root.query === "" && root.modeFor(root.query).id === "apps"
+
+    function letterOf(name: string): string {
+        const first = (name ?? "").normalize("NFD").charAt(0).toUpperCase()
+        return /^[A-Z]$/.test(first) ? first : "#"
+    }
+
+    // Non-Latin names, digits and symbols share a final, contiguous # group.
+    // Compare the same accent-free keys used to file the A–Z groups, then use
+    // desktop identity to keep equal names stable across index refreshes.
+    function compareNames(a: var, b: var): int {
+        const groupA = root.letterOf(a.name)
+        const groupB = root.letterOf(b.name)
+        if (groupA !== groupB)
+            return groupA === "#" ? 1 : groupB === "#" ? -1
+                : groupA.localeCompare(groupB)
+        const keyA = a.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase()
+        const keyB = b.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase()
+        return keyA.localeCompare(keyB) || a.id.localeCompare(b.id)
+    }
+
+    readonly property var letters: {
+        if (!root.indexed)
+            return []
+        const out = []
+        root.results.forEach((entry, index) => {
+            const letter = root.letterOf(entry.name)
+            if (out.length === 0 || out[out.length - 1].letter !== letter)
+                out.push({ letter: letter, index: index })
+        })
+        return out
+    }
 
     // Panel metrics, shared with the layout so the height math stays in sync.
     readonly property int fieldHeight: 34
@@ -264,7 +300,49 @@ QtObject {
             return root.emoji(term)
         }
 
-        return root.rank(term).slice(0, root.maxResults)
+        // A sum needs a digit and an operator, not just a signed number.
+        const sum = SettingsService.launcherBareMath && /\d/.test(raw)
+            && /[+\-*/%]/.test(raw) && !/^[+\-]?\s*(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw)
+            ? root.calculate(raw) : []
+        // Every match: the panel caps its visible height at `maxResults`
+        // rows and the rest scrolls, as the doors' list does.
+        const applications = sum.concat(root.rank(term))
+        return SettingsService.launcherFallbacks
+            ? applications.concat(root.fallbacks(raw)) : applications
+    }
+
+    // ── FALLBACK ROWS ───────────────────────────────────────────────────────
+    //
+    // Each row carries argv, not a function, so it survives the panel's model.
+    // Nothing runs until a row is chosen; browser text never goes through a shell.
+    readonly property string defaultSearchUrl: "https://www.google.com/search?q="
+
+    // Optional scheme, a dotted host, optional port and path, no spaces.
+    readonly property var addressPattern: /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(:\d+)?(\/\S*)?$/
+
+    function fallbacks(text: string): var {
+        const query = text.trim()
+        if (query === "")
+            return []
+        const searchUrl = SettingsService.launcherSearchUrl || root.defaultSearchUrl
+        const searchHost = (searchUrl.match(/^https?:\/\/([^\/?#]+)/) ?? [])[1] ?? ""
+        const rows = []
+        if (root.addressPattern.test(query))
+            rows.push({ kind: "command", id: "open", icon: "󰖟",
+                        name: Tr.t("Open %1").arg(query), subtitle: Tr.t("In the browser"),
+                        argv: ["xdg-open", /^https?:\/\//.test(query) ? query : `https://${query}`] })
+        rows.push({ kind: "command", id: "web", icon: "󰜏",
+                    name: Tr.t("Search the web for “%1”").arg(query),
+                    subtitle: searchHost || Tr.t("Web search"),
+                    argv: ["xdg-open", searchUrl + encodeURIComponent(query)] })
+        rows.push({ kind: "command", id: "run", icon: "󰆍",
+                    name: Tr.t("Run %1").arg(query), subtitle: Tr.t("As a command, in the background"),
+                    argv: ["sh", "-c", query] })
+        // Keep the command in one argument; --hold retains the terminal's output.
+        rows.push({ kind: "command", id: "terminal", icon: "󰞷",
+                    name: Tr.t("Run %1 in a terminal").arg(query), subtitle: Tr.t("Stays open at the end"),
+                    argv: ["kitty", "--hold", "sh", "-c", query] })
+        return rows
     }
 
     // All applications matching `term`, sorted by:
@@ -296,7 +374,7 @@ QtObject {
                 if (Math.abs(weight) > 0.0001)
                     return weight
             }
-            return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1
+            return root.compareNames(a, b)
         })
         return found
     }
@@ -309,7 +387,7 @@ QtObject {
             return []
         return [{
             kind: "calculation", id: "", icon: "󰃬",
-            name: `${value}`, subtitle: `${expression}  ·  Enter copies it`
+            name: `${value}`, subtitle: Tr.t("%1  ·  Enter copies it").arg(expression)
         }]
     }
 
@@ -380,8 +458,8 @@ QtObject {
             return []
         return [{
             kind: "timer", id: "", icon: "󰔟",
-            name: `Start a ${root.spell(milliseconds)} timer`,
-            subtitle: "Counts down on the island",
+            name: Tr.t("Start a %1 timer").arg(root.spell(milliseconds)),
+            subtitle: Tr.t("Counts down on the island"),
             milliseconds: milliseconds
         }]
     }
@@ -428,7 +506,7 @@ QtObject {
             found.push({
                 kind: "window", id: client.address, icon: "󰖯",
                 name: client.title || client.class,
-                subtitle: `${client.class}  ·  workspace ${client.workspace.id}`
+                subtitle: Tr.t("%1  ·  workspace %2").arg(client.class).arg(client.workspace.id)
             })
         }
         return found
@@ -478,6 +556,8 @@ QtObject {
             ClipboardService.copy(entry.id)
         else if (entry.kind === "emoji")
             EmojiService.copy(entry.item)
+        else if (entry.kind === "command")
+            Quickshell.execDetached(entry.argv)
         // `panel` and `mode` entries are handled by the launcher panel: the
         // service does not know about the island, and a mode row keeps the
         // launcher open.

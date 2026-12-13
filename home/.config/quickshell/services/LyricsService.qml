@@ -62,8 +62,7 @@ Singleton {
         : !root.synced ? "Lyrics, untimed"
         : ""
 
-    // MPRIS reports the position only when asked, once a second at most, so
-    // between readings the clock runs on from the last one.
+    // Between MPRIS position readings, advance from the last anchor.
     property real anchorPosition: 0
     property real anchorTime: 0
 

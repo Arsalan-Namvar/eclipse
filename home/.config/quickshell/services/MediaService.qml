@@ -25,7 +25,16 @@ Singleton {
     readonly property var players: Mpris.players.values
         .filter(player => player.isPlaying || (player.trackTitle ?? "") !== "")
 
+    // Explicit choice lasts only while the wide panel is open.
+    property MprisPlayer chosen: null
+    function choose(player: MprisPlayer): void {
+        root.chosen = player
+        if (root.available)
+            root.active.positionChanged()
+    }
     readonly property MprisPlayer active: {
+        if (root.chosen && root.players.indexOf(root.chosen) >= 0)
+            return root.chosen
         const playing = root.players.find(player => player.isPlaying)
         if (playing)
             return playing
@@ -59,7 +68,7 @@ Singleton {
     property int watchers: 0
 
     readonly property Timer positionTimer: Timer {
-        interval: 1000
+        interval: 250
         repeat: true
         running: root.watchers > 0 && root.playing && root.seekable
         onTriggered: {

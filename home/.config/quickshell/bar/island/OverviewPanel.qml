@@ -360,26 +360,90 @@ ColumnLayout {
                                         ColorAnimation { duration: Theme.durationFast }
                                     }
 
-                                    ScreencopyView {
+                                    // A resize ends the live capture. Hold its
+                                    // last frame while a fresh capture starts.
+                                    Loader {
+                                        id: capture
+
                                         anchors.fill: parent
-                                        captureSource: root.toplevelFor(thumb.modelData)
-                                        live: true
-                                        paintCursor: false
-                                        // Whole pixels, so the compositor is
-                                        // not asked to rescale the capture by
-                                        // a fraction of one every frame.
-                                        constraintSize: Qt.size(
-                                            Math.max(1, Math.round(frame.width)),
-                                            Math.max(1, Math.round(frame.height)))
+                                        property bool showing: false
+                                        property bool held: false
+                                        property bool resizing: false
+                                        property int tries: 0
+                                        readonly property string shape:
+                                            thumb.modelData.size[0] + "x" + thumb.modelData.size[1]
+
+                                        onShapeChanged: {
+                                            capture.resizing = true
+                                            capture.tries = 0
+                                            capture.settle.restart()
+                                        }
+
+                                        readonly property Timer settle: Timer {
+                                            interval: Theme.durationMorph
+                                            onTriggered: capture.again.restart()
+                                        }
+
+                                        readonly property Timer again: Timer {
+                                            interval: Theme.durationFast
+                                            onTriggered: {
+                                                capture.showing = false
+                                                capture.active = false
+                                                capture.active = true
+                                            }
+                                        }
+
+                                        sourceComponent: ScreencopyView {
+                                            id: view
+
+                                            captureSource: root.toplevelFor(thumb.modelData)
+                                            live: true
+                                            paintCursor: false
+                                            // Use the settled model size, not
+                                            // every step of its animation.
+                                            constraintSize: Qt.size(
+                                                Math.max(1, Math.round(thumb.modelData.size[0] * cell.factor)),
+                                                Math.max(1, Math.round(thumb.modelData.size[1] * cell.factor)))
+
+                                            Timer {
+                                                interval: Theme.durationMorph
+                                                running: !view.hasContent && capture.tries < 8
+                                                onTriggered: {
+                                                    capture.tries += 1
+                                                    capture.again.restart()
+                                                }
+                                            }
+
+                                            property bool had: false
+                                            onHasContentChanged: {
+                                                if (had && !hasContent)
+                                                    capture.again.restart()
+                                                had = hasContent
+                                                capture.showing = hasContent
+                                                if (hasContent) {
+                                                    capture.held = true
+                                                    capture.resizing = false
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    ShaderEffectSource {
+                                        anchors.fill: parent
+                                        sourceItem: capture
+                                        hideSource: false
+                                        live: capture.showing && !capture.resizing
+                                        visible: !live && capture.held
                                     }
 
                                     // The app icon, for a window with no
-                                    // capture.
+                                    // capture, or none yet.
                                     Image {
                                         anchors.centerIn: parent
                                         width: Math.min(26, parent.width * 0.5)
                                         height: width
                                         visible: root.toplevelFor(thumb.modelData) === null
+                                            || (!capture.held && !capture.showing)
                                         source: Theme.appIcon(thumb.modelData.class)
                                         sourceSize.width: 52
                                         sourceSize.height: 52
@@ -586,6 +650,69 @@ ColumnLayout {
                 captureSource: ghost.client ? root.toplevelFor(ghost.client) : null
                 live: true
                 paintCursor: false
+            }
+        }
+    }
+
+    GridLayout {
+        Layout.fillWidth: true
+        columns: root.columns
+        rowSpacing: root.gap
+        columnSpacing: root.gap
+
+        Repeater {
+            model: HyprlandService.scratchpads
+
+            Rectangle {
+                id: pad
+                required property string modelData
+                readonly property var windows: HyprlandService.specialClientsOf(pad.modelData)
+                readonly property bool shown: HyprlandService.monitors.some(monitor =>
+                    monitor.specialWorkspace?.name === pad.modelData)
+
+                Layout.fillWidth: true
+                Layout.preferredHeight: 48
+                radius: Theme.radiusSmall
+                color: padHover.containsMouse || padDrop.containsDrag
+                    ? Theme.islandSurfaceHover : Theme.island
+                border.width: pad.shown || padDrop.containsDrag ? 2 : 1
+                border.color: pad.shown || padDrop.containsDrag
+                    ? Theme.accent : Theme.borderIn(QsWindow.window)
+
+                Text {
+                    anchors.fill: parent
+                    anchors.margins: 10
+                    text: (pad.modelData === "special:scratchpad"
+                        ? Tr.t("Scratchpad") : pad.modelData.slice(8)) + " · " + pad.windows.length
+                    elide: Text.ElideRight
+                    verticalAlignment: Text.AlignVCenter
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSizeRegular
+                    color: Theme.text
+                }
+
+                MouseArea {
+                    id: padHover
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        HyprlandService.toggleSpecial(pad.modelData)
+                        root.closed()
+                    }
+                }
+
+                DropArea {
+                    id: padDrop
+                    anchors.fill: parent
+                    onDropped: dropped => {
+                        const client = ghost.client
+                        if (!client)
+                            return
+                        HyprlandService.moveToSpecial(client.address, pad.modelData)
+                        dropped.accept()
+                    }
+                }
             }
         }
     }

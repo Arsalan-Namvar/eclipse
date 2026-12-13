@@ -19,9 +19,13 @@ class NumberedWorkspaces(unittest.TestCase):
             env = os.environ.copy()
             env.pop("HYPRLAND_INSTANCE_SIGNATURE", None)
             env.pop("WAYLAND_DISPLAY", None)
-            env.update(QT_QPA_PLATFORM="offscreen", XDG_STATE_HOME=temp)
-            result = subprocess.run(["qs", "-p", str(config / "workspace_state.qml"), "--no-color"],
-                                    env=env, capture_output=True, text=True, timeout=20)
+            env.pop("DBUS_SESSION_BUS_ADDRESS", None)
+            env.update(QT_QPA_PLATFORM="offscreen", HOME=temp, XDG_STATE_HOME=temp,
+                       XDG_CONFIG_HOME=str(Path(temp) / "config"),
+                       XDG_DATA_HOME=str(Path(temp) / "data"),
+                       XDG_CACHE_HOME=str(Path(temp) / "cache"))
+            result = subprocess.run(["dbus-run-session", "--", "qs", "-p", str(config / "workspace_state.qml"), "--no-color"],
+                                    env=env, capture_output=True, text=True, timeout=8)
             output = result.stdout + result.stderr
             self.assertEqual(result.returncode, 0, output)
             self.assertIn("WORKSPACE_STATE_PASSED", output)

@@ -37,6 +37,84 @@ SettingsSection {
             value: SettingsService.weatherPlace
             onEdited: value => SettingsService.set("weatherPlace", value.trim())
         }
+
+        SettingRow {
+            label: Tr.t("Units")
+
+            SegmentedControl {
+                options: [
+                    { id: "m", label: "°C" },
+                    { id: "u", label: "°F" }
+                ]
+                current: SettingsService.weatherUnits
+                onSelected: id => SettingsService.set("weatherUnits", id)
+            }
+        }
+
+        SettingRow {
+            visible: breezeProbe.status === Image.Ready
+            label: Tr.t("Icons")
+            reading: SettingsService.weatherIcons === "colour"
+                ? Tr.t("Full-colour pictures of the sky, the same in every palette")
+                : Tr.t("Glyphs in the palette's colours")
+
+            SegmentedControl {
+                options: [
+                    { id: "glyph", label: Tr.t("The theme's") },
+                    { id: "colour", label: Tr.t("In colour") }
+                ]
+                current: SettingsService.weatherIcons
+                onSelected: id => SettingsService.set("weatherIcons", id)
+            }
+
+            Image {
+                id: breezeProbe
+                width: 0
+                height: 0
+                visible: false
+                source: `file://${WeatherService.breezeIcons}/weather-clear.svg`
+                sourceSize: Qt.size(16, 16)
+            }
+        }
+    }
+
+    SettingGroup {
+        title: Tr.t("Media cover")
+        note: Tr.t("The picture of what is playing, in the control centre, the island, the media card and the lyrics.")
+
+        SettingRow {
+            label: Tr.t("Shape")
+            reading: SettingsService.mediaCover === "circle"
+                ? Tr.t("A round cover") : Tr.t("A rounded rectangle")
+
+            SegmentedControl {
+                options: [
+                    { id: "rectangle", label: Tr.t("Rectangle") },
+                    { id: "circle", label: Tr.t("Circle") }
+                ]
+                current: SettingsService.mediaCover
+                onSelected: id => SettingsService.set("mediaCover", id)
+            }
+        }
+    }
+
+    SettingGroup {
+        title: Tr.t("Media player")
+        note: Tr.t("What opens from the media piece, from its chip, the island and the control centre.")
+        SettingRow {
+            label: Tr.t("Design")
+            reading: SettingsService.mediaDesign === "panel"
+                ? Tr.t("A wide panel: the cover, the controls and the lyrics side by side")
+                : Tr.t("A card under the piece, with the lyrics opening out beside it")
+            SegmentedControl {
+                options: [
+                    { id: "card", label: Tr.t("Card") },
+                    { id: "panel", label: Tr.t("Panel") }
+                ]
+                current: SettingsService.mediaDesign
+                onSelected: id => SettingsService.set("mediaDesign", id)
+            }
+        }
     }
 
     SettingGroup {
@@ -53,6 +131,26 @@ SettingsSection {
             ToggleSwitch {
                 checked: SettingsService.lyrics
                 onToggled: checked => SettingsService.set("lyrics", checked)
+            }
+        }
+    }
+
+    SettingGroup {
+        title: Tr.t("Captures")
+        note: Tr.t("The screenshots, recordings and camera photos the shell saves, named by the time they were taken.")
+
+        SettingRow {
+            label: Tr.t("File names")
+            reading: SettingsService.captureNames === "time"
+                ? "2026-11-08-125800.png" : "2026-11-08-125800_impasto.png"
+
+            SegmentedControl {
+                options: [
+                    { id: "impasto", label: Tr.t("Time and impasto") },
+                    { id: "time", label: Tr.t("Time alone") }
+                ]
+                current: SettingsService.captureNames
+                onSelected: id => SettingsService.set("captureNames", id)
             }
         }
     }

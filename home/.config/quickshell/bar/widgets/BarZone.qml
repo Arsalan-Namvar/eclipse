@@ -39,7 +39,16 @@ Row {
                 out.push({ kind: "chips", items: chips })
             chips = []
         }
+        const entries = []
         for (const item of root.entries) {
+            if (item.id === "devices") {
+                for (const device of DeviceService.devices)
+                    entries.push(Object.assign({}, item, {device: device}))
+            } else {
+                entries.push(item)
+            }
+        }
+        for (const item of entries) {
             if (item.id === "split") {
                 flush()
             } else if (item.id === "workspaces" || item.id === "tray") {
@@ -226,6 +235,7 @@ Row {
 
                         anchors.verticalCenter: parent.verticalCenter
                         moduleId: modelData.id
+                        device: modelData.device ?? null
                         ownShape: modelData.shape
                         ownFigure: modelData.figure
                         ownWhen: modelData.when ?? ""

@@ -75,6 +75,14 @@ hl.window_rule({
     size   = {980, 680},
 })
 
+hl.window_rule({
+    name = "quickshell-keys",
+    match = { class = "^(org\\.quickshell)$", title = "^(Keys)$" },
+    float = true,
+    center = true,
+    size = {1240, 820},
+})
+
 
 -- · imv, a look at one picture from the desk or from yazi, floats over the
 -- · layout instead of reflowing it.

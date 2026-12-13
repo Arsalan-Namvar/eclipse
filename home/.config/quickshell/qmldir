@@ -12,6 +12,7 @@ singleton WallpaperService   1.0 services/WallpaperService.qml
 singleton LauncherService    1.0 services/LauncherService.qml
 singleton SystemService      1.0 services/SystemService.qml
 singleton HyprlandService    1.0 services/HyprlandService.qml
+singleton KeyboardService    1.0 services/KeyboardService.qml
 singleton MonitorService     1.0 services/MonitorService.qml
 singleton AudioService       1.0 services/AudioService.qml
 singleton BatteryService     1.0 services/BatteryService.qml
@@ -32,6 +33,7 @@ singleton TimerService       1.0 services/TimerService.qml
 singleton CavaService        1.0 services/CavaService.qml
 singleton CompositorService  1.0 services/CompositorService.qml
 singleton BluetoothService   1.0 services/BluetoothService.qml
+singleton DeviceService      1.0 services/DeviceService.qml
 singleton UpdatesService     1.0 services/UpdatesService.qml
 singleton ModuleService      1.0 services/ModuleService.qml
 singleton ShortcutService    1.0 services/ShortcutService.qml
@@ -114,6 +116,8 @@ CornerGuard      1.0 components/CornerGuard.qml
 ScreenCorner     1.0 components/ScreenCorner.qml
 BezelOutline     1.0 components/BezelOutline.qml
 BezelShape       1.0 components/BezelShape.qml
+CoverArt         1.0 components/CoverArt.qml
+WeatherArt       1.0 components/WeatherArt.qml
 
 Bar              1.0 bar/Bar.qml
 Deck             1.0 deck/Deck.qml
@@ -146,13 +150,16 @@ BatteryModule    1.0 bar/modules/BatteryModule.qml
 VolumeModule     1.0 bar/modules/VolumeModule.qml
 BrightnessModule 1.0 bar/modules/BrightnessModule.qml
 NetworkModule    1.0 bar/modules/NetworkModule.qml
+NetSpeedModule   1.0 bar/modules/NetSpeedModule.qml
 BluetoothModule  1.0 bar/modules/BluetoothModule.qml
+DevicesModule    1.0 bar/modules/DevicesModule.qml
 WeatherModule    1.0 bar/modules/WeatherModule.qml
 ScreenTimeModule 1.0 bar/modules/ScreenTimeModule.qml
 StatsModule      1.0 bar/modules/StatsModule.qml
 UpdatesModule    1.0 bar/modules/UpdatesModule.qml
 NotesModule      1.0 bar/modules/NotesModule.qml
 NotificationsModule 1.0 bar/modules/NotificationsModule.qml
+KeyboardModule   1.0 bar/modules/KeyboardModule.qml
 ChipFace         1.0 bar/modules/ChipFace.qml
 
 SettingsWindow        1.0 settings/SettingsWindow.qml
@@ -186,6 +193,7 @@ SessionPanel     1.0 bar/island/SessionPanel.qml
 NotesPanel       1.0 bar/island/NotesPanel.qml
 BoardPanel       1.0 bar/island/BoardPanel.qml
 KeysPanel        1.0 bar/island/KeysPanel.qml
+MediaPanel       1.0 bar/island/MediaPanel.qml
 PackagesPanel    1.0 bar/island/PackagesPanel.qml
 NotificationList 1.0 bar/island/controls/NotificationList.qml
 AppearanceCard   1.0 bar/island/controls/AppearanceCard.qml
@@ -207,6 +215,8 @@ LevelRow         1.0 bar/island/LevelRow.qml
 DetailChoice     1.0 bar/island/DetailChoice.qml
 MicrophoneDetail 1.0 bar/island/MicrophoneDetail.qml
 NightLightDetail 1.0 bar/island/NightLightDetail.qml
+PowerDetail 1.0 bar/island/PowerDetail.qml
+RecordDetail 1.0 bar/island/RecordDetail.qml
 BrightnessDetail 1.0 bar/island/BrightnessDetail.qml
 TrayMenuPanel    1.0 bar/island/TrayMenuPanel.qml
 BluetoothDetail  1.0 bar/island/BluetoothDetail.qml
@@ -219,3 +229,4 @@ OmpPanel 1.0 bar/island/OmpPanel.qml
 OmpLabel 1.0 bar/island/OmpLabel.qml
 OmpMetric 1.0 bar/island/OmpMetric.qml
 VpnSection 1.0 settings/VpnSection.qml
+KeysWindow 1.0 bar/island/KeysWindow.qml

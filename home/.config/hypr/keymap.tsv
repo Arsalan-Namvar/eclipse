@@ -79,6 +79,11 @@ Shell · Open the pet	@removed
 Shell · Open the games	@removed	
 Shell · Open the notes	SUPER + SHIFT + N	SUPER + S|SUPER + SHIFT + N
 Shell · Open the task board	SUPER + SHIFT + K	SUPER + K
+Shell · Open the media panel		
+Shell · Open Wi-Fi		
+Shell · Open Bluetooth		
+Shell · Open sound		
+Shell · Dismiss the notification		
 Shell · Show every key	SUPER + CTRL + K	SUPER + H
 Shell · Hide or show the bar	SUPER + CTRL + B	SUPER + CTRL + B
 Shell · Hide or show the desktop widgets	@removed	
@@ -112,3 +117,6 @@ Screens · Move the window to the screen up	SUPER + ALT + SHIFT + up	SUPER + ALT
 Screens · Move the window to the screen down	SUPER + ALT + SHIFT + down	SUPER + ALT + SHIFT + down
 Workspaces · Toggle the scratchpad	SUPER + S	SUPER + S
 Workspaces · Move the window to the scratchpad	SUPER + SHIFT + S	SUPER + SHIFT + S
+Shell · Open the cheatsheet in a window		
+Shell · Open the launcher when Super is tapped	SUPER_L	
+Shell · Show the workspace numbers while Super is held	SUPER_L	

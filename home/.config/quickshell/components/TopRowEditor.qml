@@ -62,8 +62,9 @@ Item {
                 if (centre < point.x)
                     index++
             }
-            root.overSide = side
+            // The marker reads both fields when the side changes.
             root.overIndex = index
+            root.overSide = side
             return
         }
         root.overSide = tray.contains(tray.mapFromItem(root, point.x, point.y)) ? "tray" : ""

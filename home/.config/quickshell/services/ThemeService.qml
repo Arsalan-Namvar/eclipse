@@ -75,70 +75,64 @@ QtObject {
 
     readonly property Process persistProcess: Process {}
 
-    readonly property Process terminalProcess: Process {}
+    // Palette, font and native backgrounds share one writer. A request during
+    // a push is coalesced, never dropped or allowed to race another writer.
+    property bool pendingPush: false
+    property bool pendingPalette: false
+    readonly property Process terminalProcess: Process {
+        onExited: if (root.pendingPush) root.pushTimer.restart()
+    }
+    readonly property Timer pushTimer: Timer {
+        interval: 0
+        onTriggered: root.flushPush()
+    }
 
-    // ── FONT ────────────────────────────────────────────────────────────────
-    //
-    // The monospace family is pushed to kitty so the terminal follows the
-    // setting.
     readonly property string terminalFont: SettingsService.fontMono
+    readonly property string themeTargets: JSON.stringify(SettingsService.themeTargets ?? null)
+    onTerminalFontChanged: root.requestPush(false)
+    onThemeTargetsChanged: root.requestPush()
 
-    onTerminalFontChanged: root.pushTerminalFont()
-
-    function pushTerminalFont(): void {
-        if (!SettingsService.arrived)
-            return
-        root.fontProcess.command = [root.script, "push-terminal-font",
-                                    SettingsService.fontMono]
-        if (root.fontProcess.running)
-            root.fontAgain = true
-        else
-            root.fontProcess.running = true
-    }
-
-    // A push asked for while one runs goes again when it exits; a running
-    // Process ignores being started.
-    property bool fontAgain: false
-    readonly property Process fontProcess: Process {
-        onExited: if (root.fontAgain) {
-            root.fontAgain = false
-            root.pushTerminalFont()
-        }
-    }
-
-    // Native app paint stays opaque. Hyprland owns the application material.
-    function prepareAppBackgrounds(): void {
-        if (!SettingsService.arrived) return
-        root.backgroundProcess.running = true
-    }
-    readonly property Process backgroundProcess: Process {
-        command: [root.script, "prepare-app-backgrounds"]
-    }
-
-    // Push the font and opaque native bases after settings arrive and at login.
-    function pushTerminalSettings(): void {
-        root.pushTerminalFont()
-        root.prepareAppBackgrounds()
-    }
-
-    Component.onCompleted: root.pushTerminalSettings()
-
+    Component.onCompleted: root.requestPush()
     readonly property Connections settingsArrival: Connections {
         target: SettingsService
-        function onArrivedChanged(): void {
-            root.pushTerminalSettings()
-        }
+        function onArrivedChanged(): void { root.requestPush() }
     }
 
+    function currentColors(): var {
+        return root.activeId === "adaptive" ? root.dynamicColors
+            : Palettes.byId(root.activeId)?.colors ?? null
+    }
 
-    // The backend writes the colour fragment kitty.conf includes and repaints
-    // open kitty windows.
-    function pushTerminal(colors: var): void {
-        if (!colors)
+    function requestPush(palette = true): void {
+        if (!SettingsService.arrived)
             return
-        root.terminalProcess.command = [root.script, "push-terminal-palette",
-                                        JSON.stringify(colors)]
+        root.pendingPush = true
+        root.pendingPalette = root.pendingPalette || palette
+        if (!root.terminalProcess.running)
+            root.pushTimer.restart()
+    }
+
+    function flushPush(): void {
+        if (!root.pendingPush || root.terminalProcess.running || !SettingsService.arrived)
+            return
+        root.pendingPush = false
+        // Capture every setting used by this push together, before the next
+        // settings-file write. Queued work captures the latest values on exit.
+        root.terminalProcess.environment = ({ IMPASTO_THEME_SETTINGS: JSON.stringify({
+            themeTargets: SettingsService.themeTargets ?? null,
+            fontMono: SettingsService.fontMono
+        }) })
+        const colors = root.pendingPalette ? root.currentColors() : null
+        root.pendingPalette = false
+        root.terminalProcess.command = colors
+            ? [root.script, "push-terminal-palette", JSON.stringify(colors)]
+            : [root.script, "push-app-settings"]
         root.terminalProcess.running = true
+    }
+
+    function pushTerminal(colors: var): void {
+        if (colors)
+            root.requestPush()
     }
 
     function parseJson(text: string, what: string): var {

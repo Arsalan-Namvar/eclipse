@@ -62,7 +62,7 @@ SettingsSection {
         id: picker
 
         title: Tr.t("Choose a picture")
-        nameFilters: ["Images (*.png *.jpg *.jpeg *.webp *.bmp)"]
+        nameFilters: [`${Tr.t("Images")} (*.png *.jpg *.jpeg *.webp *.bmp)`]
         onAccepted: {
             const url = String(picker.selectedFile)
             AccountService.setPicture(url.startsWith("file://") ? url.slice(7) : url)
@@ -358,15 +358,26 @@ SettingsSection {
                     }
                 }
             }
+        }
+
+        SettingGroup {
+            title: Tr.t("Background")
+            note: Tr.t("Just enough to make the text underneath unreadable.")
+            hint: Tr.t("The preview uses the wallpaper, since the lock screen's own capture is taken when it locks. It applies the same blur with the capsule on top, so you can judge how it reads.")
 
             SettingTiles {
                 label: Tr.t("Behind it")
-                visible: SettingsService.lockMusic !== "off"
+                reading: SettingsService.lockMusicGround === "wallpaper"
+                    ? Tr.t("Nothing that was open shows")
+                    : SettingsService.lockMusicGround === "cover"
+                    ? Tr.t("The cover while music plays, otherwise the desktop")
+                    : Tr.t("The screen as it was, blurred")
 
                 Repeater {
                     model: [
                         { id: "cover", label: "The cover" },
-                        { id: "desktop", label: "The desktop" }
+                        { id: "desktop", label: "The desktop" },
+                        { id: "wallpaper", label: "The wallpaper" }
                     ]
 
                     PreviewTile {
@@ -375,31 +386,50 @@ SettingsSection {
                         required property var modelData
 
                         readonly property bool onCover: groundTile.modelData.id === "cover"
+                        readonly property bool withWindows: groundTile.modelData.id === "desktop"
 
                         stageHeight: 120
                         caption: Tr.t(groundTile.modelData.label)
                         selected: SettingsService.lockMusicGround === groundTile.modelData.id
                         onPicked: SettingsService.set("lockMusicGround", groundTile.modelData.id)
 
-                        // The cover playing now, or the wallpaper standing in.
-                        Image {
-                            id: behind
-
+                        Item {
+                            id: scene
                             anchors.fill: parent
-                            source: groundTile.onCover && MediaService.artUrl !== ""
-                                ? MediaService.artUrl
-                                : (WallpaperService.currentWallpaper
-                                    ? `file://${WallpaperService.currentWallpaper}` : "")
-                            fillMode: Image.PreserveAspectCrop
                             visible: false
-                            asynchronous: true
-                            sourceSize.width: groundTile.onCover ? 48 : 320
+                            layer.enabled: true
+
+                            Image {
+                                anchors.fill: parent
+                                source: groundTile.onCover && MediaService.artUrl !== ""
+                                    ? MediaService.artUrl
+                                    : (WallpaperService.currentWallpaper !== ""
+                                        ? "file://" + WallpaperService.currentWallpaper.split("/").map(encodeURIComponent).join("/") : "")
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                                sourceSize.width: groundTile.onCover ? 48 : 320
+                            }
+
+                            Repeater {
+                                model: groundTile.withWindows
+                                    ? [Qt.rect(0.08, 0.14, 0.5, 0.62), Qt.rect(0.46, 0.3, 0.46, 0.56)] : []
+                                Rectangle {
+                                    required property rect modelData
+                                    x: modelData.x * scene.width
+                                    y: modelData.y * scene.height
+                                    width: modelData.width * scene.width
+                                    height: modelData.height * scene.height
+                                    radius: Theme.radiusSmall
+                                    color: Theme.surface
+                                    border.color: Theme.border
+                                    border.width: 1
+                                }
+                            }
                         }
 
                         MultiEffect {
                             anchors.fill: parent
-                            source: behind
-                            visible: behind.status === Image.Ready
+                            source: scene
                             blurEnabled: true
                             blur: 1
                             blurMax: groundTile.onCover ? 32 : 16
@@ -412,17 +442,19 @@ SettingsSection {
                             width: 44
                             height: 44
                             radius: 8
-                            color: Theme.accent
+                            color: groundTile.onCover ? Theme.accent : Theme.island
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: groundTile.onCover ? "󰎈" : "󰌾"
+                                font.family: Theme.fontMono
+                                font.pixelSize: 18
+                                color: groundTile.onCover ? Theme.accentText : Theme.text
+                            }
                         }
                     }
                 }
             }
-        }
-
-        SettingGroup {
-            title: Tr.t("Background")
-            note: Tr.t("Just enough to make the text underneath unreadable.")
-            hint: Tr.t("The preview uses the wallpaper, since the lock screen's own capture is taken when it locks. It applies the same blur with the capsule on top, so you can judge how it reads.")
 
             SettingSlider {
                 label: Tr.t("Blur")
@@ -624,7 +656,7 @@ SettingsSection {
                         }
 
                         Text {
-                            text: Qt.formatDate(new Date(kept.modelData.added.replace(" ", "T")), "d MMM yyyy")
+                            text: Tr.date(new Date(kept.modelData.added.replace(" ", "T")), "d MMM yyyy")
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeSmall
                             color: Theme.textMuted

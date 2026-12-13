@@ -226,7 +226,7 @@ ColumnLayout {
             // Only while the field is empty; it would draw over a typed sigil.
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: "Search…"
+                text: Tr.t("Search…")
                 visible: searchField.text === ""
                 color: Theme.textMuted
                 font: searchField.font
@@ -373,6 +373,12 @@ ColumnLayout {
         }
     }
 
+    RowLayout {
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        visible: !root.grid
+        spacing: 6
+
     ListView {
         id: resultList
 
@@ -388,7 +394,7 @@ ColumnLayout {
             // changes: a row inserted above the selection would shift it.
             // Something is always selected, so Enter always runs a result.
             onValuesChanged: {
-                resultList.currentIndex = 0
+                resultList.currentIndex = values.length > 0 ? 0 : -1
                 resultList.positionViewAtBeginning()
             }
         }
@@ -557,6 +563,51 @@ ColumnLayout {
                 // pointer would otherwise steal the selection on open.
                 onPositionChanged: row.ListView.view.currentIndex = row.index
                 onClicked: mouse => root.confirm(row.modelData, mouse.modifiers)
+            }
+        }
+    }
+
+        Column {
+            id: letterStrip
+            objectName: "launcherAlphabet"
+            Layout.preferredWidth: Theme.fontSizeRegular + 6
+            Layout.fillHeight: true
+            visible: LauncherService.indexed && root.mode.id === "apps"
+                && resultList.contentHeight > resultList.height
+            readonly property string current: resultList.currentIndex >= 0
+                && resultList.currentIndex < root.results.length
+                ? LauncherService.letterOf(root.results[resultList.currentIndex].name) : ""
+            readonly property real cell: LauncherService.letters.length > 0
+                ? Math.min(Theme.fontSizeRegular + 4, height / LauncherService.letters.length) : 0
+
+            Repeater {
+                model: LauncherService.letters
+                Text {
+                    id: letter
+                    required property var modelData
+                    objectName: "launcherLetter_" + modelData.letter
+                    readonly property bool lit: letterStrip.current === modelData.letter
+                    width: letterStrip.width
+                    height: letterStrip.cell
+                    text: modelData.letter
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    font.family: Theme.fontFamily
+                    font.pixelSize: lit ? Theme.fontSizeRegular + 2 : Theme.fontSizeLabel
+                    font.weight: lit ? Font.Bold : Font.Medium
+                    color: lit ? Theme.accent : press.containsMouse ? Theme.text : Theme.textMuted
+
+                    MouseArea {
+                        id: press
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            resultList.currentIndex = letter.modelData.index
+                            resultList.positionViewAtIndex(letter.modelData.index, ListView.Beginning)
+                        }
+                    }
+                }
             }
         }
     }

@@ -60,14 +60,10 @@ function M.migrate(overrides, version)
             next_keys[row.description] = nil
         end
     end
-    if (version or 0) >= M.version then
-        return next_keys
-    end
     for _, row in ipairs(rows) do
         local kept = next_keys[row.description]
-        if row.combination == "@removed" then
-            next_keys[row.description] = nil
-        elseif kept and kept ~= "" and ((version or 0) < 1 or row.description == "Shell · Open settings") then
+        if (version or 0) < M.version and kept and kept ~= ""
+                and ((version or 0) < 1 or row.description == "Shell · Open settings") then
             for _, old in ipairs(row.legacy) do
                 if M.normalize(old) == M.normalize(kept) then
                     next_keys[row.description] = nil

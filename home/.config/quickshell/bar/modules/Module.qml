@@ -34,6 +34,9 @@ Item {
         volume: volumeModule,
         brightness: brightnessModule,
         network: networkModule,
+        netspeed: netSpeedModule,
+        keyboard: keyboardModule,
+        devices: devicesModule,
         bluetooth: bluetoothModule,
         weather: weatherModule,
         screentime: screenTimeModule,
@@ -63,6 +66,9 @@ Item {
     Component { id: volumeModule;     VolumeModule { compact: root.compact } }
     Component { id: brightnessModule; BrightnessModule { compact: root.compact } }
     Component { id: networkModule;    NetworkModule {} }
+    Component { id: netSpeedModule;   NetSpeedModule {} }
+    Component { id: keyboardModule;   KeyboardModule {} }
+    Component { id: devicesModule;    DevicesModule {} }
     Component { id: bluetoothModule;  BluetoothModule {} }
     Component { id: weatherModule;    WeatherModule {} }
     Component { id: screenTimeModule; ScreenTimeModule {} }

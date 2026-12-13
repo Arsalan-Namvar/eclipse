@@ -14,6 +14,8 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 
+import "../theme"
+
 // Keys belong to the profile: the `keys` setting maps each bind description
 // in `hypr/keybinds.lua` to a combination, so switching profile switches the
 // compositor's binds as well as the shell's.
@@ -36,6 +38,11 @@ Singleton {
     readonly property var catalogue: [
         { name: "launcher",       label: "Launcher",             description: "Shell · Open the launcher" },
         { name: "controls",       label: "Control centre",       description: "Shell · Open the control centre" },
+        { name: "media",          label: "Media",                description: "Shell · Open the media panel" },
+        { name: "wifi",           label: "Wi-Fi",                description: "Shell · Open Wi-Fi" },
+        { name: "bluetooth",      label: "Bluetooth",            description: "Shell · Open Bluetooth" },
+        { name: "sound",          label: "Sound",                description: "Shell · Open sound" },
+        { name: "dismissNotification", label: "Dismiss notification", description: "Shell · Dismiss the notification" },
         { name: "overview",       label: "Workspace overview",   description: "Shell · Open the workspace overview" },
         { name: "settings",       label: "Settings",             description: "Shell · Open settings" },
         { name: "appearance",     label: "Appearance",           description: "Shell · Open appearance" },
@@ -46,6 +53,7 @@ Singleton {
         { name: "notes",          label: "Notes",                description: "Shell · Open the notes" },
         { name: "board",          label: "Task board",           description: "Shell · Open the task board" },
         { name: "keys",           label: "Keys",                 description: "Shell · Show every key" },
+        { name: "cheatsheetWindow", label: "Keys in a window", description: "Shell · Open the cheatsheet in a window" },
         { name: "zen",            label: "Zen",                  description: "Shell · Hide or show the bar" },
         { name: "game",           label: "Game mode",            description: "Shell · Turn game mode on or off" },
         { name: "layout",         label: "Window layout",        description: "Windows · Cycle the layout" },
@@ -300,28 +308,40 @@ Singleton {
         return key.startsWith("XF86") ? key.slice(4) : key
     }
 
-    readonly property var sheet: {
+    // Shipped descriptions use Category · Action; personal descriptions may
+    // use Category: Action or plain text. This is presentation, not ownership.
+    function sheetParts(text: string): var {
+        const dot = text.indexOf(" · ")
+        if (dot >= 0)
+            return { category: text.slice(0, dot), action: text.slice(dot + 3), origin: "core" }
+        const colon = text.indexOf(": ")
+        if (colon > 0)
+            return { category: text.slice(0, colon), action: text.slice(colon + 2), origin: "custom" }
+        return { category: "Other", action: text, origin: "custom" }
+    }
+
+    readonly property var sheetAll: {
         const groups = ({})
         const order = []
         for (const bind of HyprlandService.binds) {
             const key = bind.key || ""
             if (key === "" || key.startsWith("switch:"))
                 continue
-            const text = bind.description ?? ""
-            const split = text.indexOf(" · ")
-            const category = split < 0 ? "Other" : text.slice(0, split)
-            const action = split < 0 ? (text || key) : text.slice(split + 3)
+            const parts = root.sheetParts(bind.description ?? "")
+            const category = parts.category
+            const action = parts.action || key
+            const slot = `${parts.origin}|${category}`
 
             // A trailing number or direction, which varies within a fold.
             const folded = action.match(/^(.*) (\d+|left|right|up|down)$/)
             const base = folded ? folded[1] : action
             const kind = !folded ? "" : (/^\d+$/.test(folded[2]) ? "digits" : "words")
 
-            if (!groups[category]) {
-                groups[category] = []
-                order.push(category)
+            if (!groups[slot]) {
+                groups[slot] = { name: category, origin: parts.origin, rows: [] }
+                order.push(slot)
             }
-            const rows = groups[category]
+            const rows = groups[slot].rows
             const same = kind === "" ? null : rows.find(row => row.base === base
                 && row.kind === kind && row.modmask === bind.modmask)
             if (same) {
@@ -333,14 +353,15 @@ Singleton {
         }
 
         const ranked = order.slice().sort((a, b) => {
-            const ia = root.sheetOrder.indexOf(a)
-            const ib = root.sheetOrder.indexOf(b)
+            const ia = root.sheetOrder.indexOf(groups[a].name)
+            const ib = root.sheetOrder.indexOf(groups[b].name)
             return (ia < 0 ? 99 + order.indexOf(a) : ia) - (ib < 0 ? 99 + order.indexOf(b) : ib)
         })
 
-        return ranked.map(category => ({
-            name: category,
-            rows: groups[category].map(row => {
+        return ranked.map(slot => ({
+            name: groups[slot].name,
+            origin: groups[slot].origin,
+            rows: groups[slot].rows.map(row => {
                 const caps = root.modifierCaps
                     .filter(modifier => row.modmask & modifier.bit)
                     .map(modifier => modifier.cap)
@@ -355,6 +376,20 @@ Singleton {
         }))
     }
 
+    property string sheetTab: "core"
+    readonly property bool sheetTabbed: root.sheetAll.some(group => group.origin === "core")
+        && root.sheetAll.some(group => group.origin === "custom")
+    readonly property var sheet: root.sheetTabbed
+        ? root.sheetAll.filter(group => group.origin === root.sheetTab) : root.sheetAll
+    function tabCount(origin: string): int {
+        return root.sheetAll.filter(group => group.origin === origin)
+            .reduce((sum, group) => sum + group.rows.length, 0)
+    }
+    readonly property var sheetTabs: [
+        { id: "core", label: `Eclipse · ${root.tabCount("core")}` },
+        { id: "custom", label: `${Tr.t("Yours")} · ${root.tabCount("custom")}` }
+    ]
+
     readonly property int sheetCount: root.sheet.reduce((sum, group) => sum + group.rows.length, 0)
 
     // What a search term can start with: the words of the action and its
@@ -368,20 +403,23 @@ Singleton {
         return words.filter(word => word !== "")
     }
 
-    // The sheet as one list, headings between groups, keeping the rows every
-    // term of `query` begins a word of. Terms split on spaces and on `+`.
-    function sheetFind(query: string): var {
+    // Shared grouped search for the island list and standalone window.
+    function sheetGroups(query: string): var {
         const terms = query.toLowerCase().split(/[\s+]+/).filter(term => term !== "")
-        const out = []
-        for (const group of root.sheet) {
-            const rows = group.rows.filter(row => {
+        return root.sheet.map(group => ({
+            name: group.name,
+            rows: group.rows.filter(row => {
                 const words = root.sheetWords(group, row)
                 return terms.every(term => words.some(word => word.startsWith(term)))
             })
-            if (rows.length === 0)
-                continue
+        })).filter(group => group.rows.length > 0)
+    }
+
+    function sheetFind(query: string): var {
+        const out = []
+        for (const group of root.sheetGroups(query)) {
             out.push({ heading: true, name: group.name })
-            for (const row of rows)
+            for (const row of group.rows)
                 out.push({ heading: false, action: row.action, caps: row.caps })
         }
         return out

@@ -12,12 +12,21 @@
 --
 -- This file only loads the modules in modules/, in order. Hyprland runs each
 -- require in its own scope: an error in one module will not break the rest.
+-- Each custom/<module>.lua runs after its shipped module. Deployment does not
+-- own custom/, so personal overrides survive updates.
 
-require("modules.monitors")
-require("modules.autostart")
-require("modules.env")
-require("modules.look")
-require("modules.animations")
-require("modules.input")
-require("modules.keybinds")
-require("modules.windowrules")
+local function load(name)
+    require("modules." .. name)
+    if package.searchpath("custom." .. name, package.path) then
+        require("custom." .. name)
+    end
+end
+
+load("monitors")
+load("autostart")
+load("env")
+load("look")
+load("animations")
+load("input")
+load("keybinds")
+load("windowrules")

@@ -49,9 +49,11 @@ QtObject {
         return root.perScreen ? Math.max(0, root.screenOrder.indexOf(monitor)) * 10 : 0
     }
 
-    // The number a screen shows a workspace as: its own are numbered from 1,
-    // and another screen's keep their id.
+    // Display only: own slots count from 1 by default; "real" keeps every
+    // workspace's ID, as foreign workspaces already do.
     function numberOn(workspaceId: int, monitor: string): int {
+        if (SettingsService.workspaceNumbers === "real")
+            return workspaceId
         const own = workspaceId - root.baseOn(monitor)
         return own >= 1 && own <= 10 ? own : workspaceId
     }
@@ -62,6 +64,10 @@ QtObject {
         ? Math.max(10 * Math.max(1, root.screenOrder.length),
                    ...root.named.map(workspace => workspace.id))
         : root.maximum
+
+    // Fed by the non-consuming Super press/release shortcut.
+    property bool superHeld: false
+    property real superAt: 0
 
     property int activeId: 1
     property var occupiedIds: []
@@ -240,8 +246,8 @@ QtObject {
 
     property var clients: []
 
-    // Edge notes and spectrum need fresh fullscreen state even after the last
-    // window closes, while overview-only consumers can refresh on demand.
+    // The bar needs initial fullscreen coverage even without edge widgets.
+    // Edge notes and spectrum also watch focus-driven changes.
     property bool watchClients: false
 
     // Address (`0x…`) of the window with keyboard focus, or "". Not
@@ -270,15 +276,45 @@ QtObject {
 
     readonly property Process clientsProcess: Process {
         command: ["hyprctl", "clients", "-j"]
+        running: true
         stdout: StdioCollector {
             onStreamFinished: {
                 const list = root.parseJson(text)
                 if (!Array.isArray(list))
                     return
-                root.clients = list.filter(client => client.mapped && client.workspace
-                    && client.workspace.id > 0)
+                root.updateClients(list)
             }
         }
+    }
+
+    // Keep overlays out of numbered-workspace consumers (bar, capture, launcher).
+    property var specialClients: []
+    readonly property var scratchpads: {
+        const names = new Set(["special:scratchpad"])
+        for (const client of root.specialClients)
+            names.add(client.workspace.name)
+        return Array.from(names).sort()
+    }
+
+    function updateClients(list: var): void {
+        const mapped = list.filter(client => client.mapped && client.workspace)
+        root.clients = mapped.filter(client => client.workspace.id > 0
+            && !client.workspace.name?.startsWith("special:"))
+        root.specialClients = mapped.filter(client =>
+            client.workspace.name?.startsWith("special:"))
+    }
+
+    function specialClientsOf(name: string): var {
+        return root.specialClients.filter(client => client.workspace.name === name)
+    }
+
+    function toggleSpecial(name: string): void {
+        Hyprland.dispatch(`hl.dsp.workspace.toggle_special(${JSON.stringify(name.slice(8))})`)
+    }
+
+    function moveToSpecial(address: string, name: string): void {
+        Hyprland.dispatch(`hl.dsp.window.move({ workspace = ${JSON.stringify(name)}, window = "address:${address}", follow = false })`)
+        root.refreshSoon.restart()
     }
 
     function loadClients(): void { root.clientsProcess.running = true }
@@ -287,7 +323,8 @@ QtObject {
         interval: 30
         onTriggered: {
             root.refresh()
-            if (root.watchClients || root.clients.length > 0)
+            if (root.watchClients || SettingsService.workspaceApps
+                    || root.clients.length > 0 || root.specialClients.length > 0)
                 root.loadClients()
         }
     }
@@ -303,12 +340,17 @@ QtObject {
             return
         const address = `0x${data.slice(0, comma)}`
         const title = data.slice(comma + 1)
-        const index = root.clients.findIndex(client => client.address === address)
-        if (index < 0 || root.clients[index].title === title)
+        const special = root.specialClients.some(client => client.address === address)
+        const list = special ? root.specialClients : root.clients
+        const index = list.findIndex(client => client.address === address)
+        if (index < 0 || list[index].title === title)
             return
-        const next = root.clients.slice()
+        const next = list.slice()
         next[index] = Object.assign({}, next[index], { title: title })
-        root.clients = next
+        if (special)
+            root.specialClients = next
+        else
+            root.clients = next
     }
 
     function clientsOn(workspaceId: int): var {
@@ -448,6 +490,11 @@ QtObject {
             // Hyprland sends most events twice, plain and v2; only one of
             // each pair is handled, and a burst becomes one query.
             switch (event.name) {
+            case "activespecial":
+            case "activespecialv2":
+                root.loadMonitors()
+                root.refreshSoon.restart()
+                break
             case "workspacev2":
             case "createworkspacev2":
             case "destroyworkspacev2":
@@ -478,6 +525,11 @@ QtObject {
             case "monitoraddedv2":
                 root.loadMonitors()
                 root.refresh()
+                break
+            // Fullscreen changes do not move focus. Edge decorations need
+            // the new client state on entry and exit, even without watchers.
+            case "fullscreen":
+                root.clientsSoon.restart()
                 break
             // Focus changes only affect the client list, and only watchers
             // need it; skipping it otherwise saves a process per alt-tab.

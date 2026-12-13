@@ -105,6 +105,16 @@ SettingsSection {
                     onToggled: checked => SettingsService.set("barEverywhere", checked)
                 }
             }
+
+            SettingRow {
+                label: Tr.t("Hide until pointed at")
+                reading: Tr.t("The top edge reveals the bar; open panels keep it visible")
+
+                ToggleSwitch {
+                    checked: SettingsService.barAutohide
+                    onToggled: checked => SettingsService.set("barAutohide", checked)
+                }
+            }
         }
 
         SettingGroup {
@@ -166,6 +176,39 @@ SettingsSection {
         visible: root.tab === "layout"
     }
 
+    SettingGroup {
+        visible: root.tab === "layout" && TrayService.all.length > 0
+        title: Tr.t("Tray")
+        note: Tr.t("The applications that are showing a tray icon.")
+
+        Repeater {
+            model: ScriptModel {
+                objectProp: "id"
+                values: TrayService.all
+            }
+
+            SettingRow {
+                id: trayRow
+
+                required property var modelData
+                readonly property bool shown: Array.from(SettingsService.trayHidden ?? [])
+                    .indexOf(trayRow.modelData.id) < 0
+
+                label: trayRow.modelData.tooltipTitle || trayRow.modelData.title || trayRow.modelData.id
+                reading: trayRow.modelData.id
+
+                ToggleSwitch {
+                    checked: trayRow.shown
+                    onToggled: checked => {
+                        const rest = Array.from(SettingsService.trayHidden ?? [])
+                            .filter(id => id !== trayRow.modelData.id)
+                        SettingsService.set("trayHidden", checked ? rest : rest.concat([trayRow.modelData.id]))
+                    }
+                }
+            }
+        }
+    }
+
     // ── WORKSPACES ──────────────────────────────────────────────────────────
 
     SettingGroup {
@@ -176,6 +219,28 @@ SettingsSection {
         SettingBlock {
             WorkspaceStyles {
                 Layout.fillWidth: true
+            }
+        }
+
+        SettingRow {
+            label: Tr.t("Applications")
+            reading: SettingsService.workspaceApps
+                ? Tr.t("The focused workspace's icons after its mark")
+                : Tr.t("The marks alone")
+
+            ToggleSwitch {
+                checked: SettingsService.workspaceApps
+                onToggled: checked => SettingsService.set("workspaceApps", checked)
+            }
+        }
+
+        SettingRow {
+            label: Tr.t("Numbers while Super is held")
+            reading: Tr.t("Temporarily show numbers without changing the workspace style")
+
+            ToggleSwitch {
+                checked: SettingsService.workspaceNumbersOnSuper
+                onToggled: checked => SettingsService.set("workspaceNumbersOnSuper", checked)
             }
         }
 
@@ -199,6 +264,24 @@ SettingsSection {
                 // The ceiling cannot end up below the floor.
                 if (SettingsService.workspaceCount > max)
                     SettingsService.set("workspaceCount", max)
+            }
+        }
+
+        SettingRow {
+            label: Tr.t("Workspace numbers")
+            reading: SettingsService.workspaceNumbers === "real"
+                ? Tr.t("Every workspace shows its own number: 23 reads as 23")
+                : Tr.t("A screen numbers its own ten from 1")
+            locked: !HyprlandService.perScreen
+            reason: Tr.t("Only with one set of workspaces for each screen")
+
+            SegmentedControl {
+                options: [
+                    { id: "block", label: Tr.t("From 1") },
+                    { id: "real", label: Tr.t("Real") }
+                ]
+                current: SettingsService.workspaceNumbers
+                onSelected: id => SettingsService.set("workspaceNumbers", id)
             }
         }
 

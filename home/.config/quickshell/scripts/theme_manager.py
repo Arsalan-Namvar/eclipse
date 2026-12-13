@@ -53,6 +53,29 @@ STATE_FILE = os.path.join(STATE_DIR, "state.json")
 TERMINAL_PALETTE_FILE = os.path.join(STATE_DIR, "kitty-palette.conf")
 # Separate from the palette fragment, which is rewritten whole on every push.
 TERMINAL_FONT_FILE = os.path.join(STATE_DIR, "kitty-font.conf")
+SHELL_SETTINGS_FILE = os.path.join(STATE_DIR, "settings.json")
+
+# Explicit target commands distinguish an opt-out from an unsuccessful write.
+LEFT_ALONE = 3
+
+
+def theme_settings():
+    """One snapshot per command; live callers need not wait for settings.json."""
+    try:
+        live = os.environ.get("IMPASTO_THEME_SETTINGS")
+        if live is not None:
+            settings = json.loads(live)
+        else:
+            with open(SHELL_SETTINGS_FILE, encoding="utf-8") as handle:
+                settings = json.load(handle)
+    except (OSError, ValueError):
+        return {}
+    return settings if isinstance(settings, dict) else {}
+
+
+def target_enabled(target, settings=None):
+    targets = (theme_settings() if settings is None else settings).get("themeTargets")
+    return not isinstance(targets, list) or target in targets
 
 # kitty appends `-<pid>` to `listen_on`, so this globs every running
 # instance. Reaching none is fine: new terminals read the fragment anyway.
@@ -391,16 +414,35 @@ def get_current_wallpaper():
     return ""
 
 
+def collection_files():
+    """Walk visible collection folders once, including directory symlinks."""
+    seen = set()
+    for folder, subfolders, names in os.walk(WALLPAPERS_DIR, followlinks=True):
+        real = os.path.realpath(folder)
+        if real in seen:
+            subfolders[:] = []
+            continue
+        seen.add(real)
+        subfolders[:] = sorted(name for name in subfolders if not name.startswith("."))
+        for name in sorted(names):
+            path = os.path.join(folder, name)
+            if not name.startswith(".") and os.path.isfile(path):
+                yield folder, name, path
+
+
+def collection_folder(folder):
+    relative = os.path.relpath(folder, WALLPAPERS_DIR)
+    return "" if relative == "." else relative.replace(os.sep, "/")
+
+
 def list_wallpapers():
     if not os.path.isdir(WALLPAPERS_DIR):
         return []
     entries = []
-    for name in sorted(os.listdir(WALLPAPERS_DIR)):
-        if name.startswith("."):
-            continue
-        path = os.path.join(WALLPAPERS_DIR, name)
-        if os.path.isfile(path) and name.lower().endswith(IMAGE_EXTENSIONS):
-            entries.append({"name": pretty_name(name), "path": path})
+    for folder, name, path in collection_files():
+        if name.lower().endswith(IMAGE_EXTENSIONS):
+            entries.append({"name": pretty_name(name), "path": path,
+                            "folder": collection_folder(folder)})
     return entries
 
 
@@ -411,15 +453,13 @@ def list_animated():
     except OSError:
         return []
     entries = []
-    for name in sorted(os.listdir(ANIMATED_DIR)):
-        path = os.path.join(ANIMATED_DIR, name)
-        if name.startswith(".") or not os.path.isfile(path):
-            continue
+    for folder, name, path in collection_files():
         if not name.lower().endswith(MOTION_EXTENSIONS):
             continue
         poster = poster_of(path)
         if poster:
-            entries.append({"name": pretty_name(name), "path": path, "poster": poster})
+            entries.append({"name": pretty_name(name), "path": path, "poster": poster,
+                            "folder": collection_folder(folder)})
     return entries
 
 
@@ -651,23 +691,25 @@ def push_terminal_palette(colors):
             continue
 
 
-def prepare_app_backgrounds():
-    """Use opaque native paint; the compositor owns all application fading."""
-    ensure_state_dir()
-    # Retire generated per-app material files; no saved material is read here.
-    for name in ("kitty-ground.conf", "file-manager-ground.json"):
-        try:
-            os.unlink(os.path.join(STATE_DIR, name))
-        except FileNotFoundError:
-            pass
-    config = os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config')
-    file_manager_theme.opaque_background(config)
-    kitten = shutil.which("kitten")
-    if kitten:
-        for socket_path in sorted(glob.glob(KITTY_SOCKETS)):
-            subprocess.run([kitten, "@", "--to", f"unix:{socket_path}",
-                            "set-background-opacity", "--all", "1.0"],
-                           capture_output=True, text=True)
+def prepare_app_backgrounds(settings=None):
+    """Opaque native paint belongs only to enabled targets, never the shell."""
+    settings = theme_settings() if settings is None else settings
+    for target, name in (("terminal", "kitty-ground.conf"),
+                         ("strata", "file-manager-ground.json")):
+        if target_enabled(target, settings):
+            try:
+                os.unlink(os.path.join(STATE_DIR, name))
+            except FileNotFoundError:
+                pass
+    if target_enabled("strata", settings):
+        file_manager_theme.opaque_background(XDG_CONFIG_HOME)
+    if target_enabled("terminal", settings):
+        kitten = shutil.which("kitten")
+        if kitten:
+            for socket_path in sorted(glob.glob(KITTY_SOCKETS)):
+                subprocess.run([kitten, "@", "--to", f"unix:{socket_path}",
+                                "set-background-opacity", "--all", "1.0"],
+                               capture_output=True, text=True)
 
 
 
@@ -2456,8 +2498,6 @@ def write_telegram_theme(colors):
     """
     try:
         ensure_state_dir()
-        with open(APP_PALETTE_FILE, "w", encoding="utf-8") as handle:
-            json.dump(colors, handle)
         wallpaper = get_current_wallpaper()
         if not wallpaper:
             raise ValueError("select a desktop wallpaper first")
@@ -2937,11 +2977,12 @@ def set_wallpaper(chosen, transition="wipe"):
     save_state(state)
     link_current_wallpaper(image_path)
     extract_colors(image_path)
-    try:
-        with open(APP_PALETTE_FILE, encoding="utf-8") as handle:
-            write_telegram_theme(json.load(handle))
-    except (OSError, ValueError):
-        pass  # The first palette push generates the theme after first setup.
+    if target_enabled("telegram"):
+        try:
+            with open(APP_PALETTE_FILE, encoding="utf-8") as handle:
+                write_telegram_theme(json.load(handle))
+        except (OSError, ValueError):
+            pass  # The first palette push generates the theme after first setup.
     return True
 
 
@@ -3004,12 +3045,59 @@ def set_theme(theme_id):
 
 
 
+# The retained Eclipse integrations only. Folder icons are independent of GTK;
+# Spotify's network-capable refresh remains last.
+PALETTE_WRITERS = (
+    ("terminal", push_terminal_palette),
+    ("omp", omp_theme.emit),
+    ("btop", write_btop_theme),
+    ("cava", write_cava_theme),
+    ("yazi", write_yazi_flavor),
+    ("nvim", push_nvim_colorscheme),
+    ("imv", write_imv_config),
+    ("gtk", write_gtk_theme),
+    ("strata", write_strata_theme),
+    ("nautilus", write_icon_theme),
+    ("qt", write_qt_theme),
+    ("telegram", write_telegram_theme),
+    ("spotify", write_spicetify_colors),
+    ("zen", write_zen_css),
+    ("spotify", lambda colors: refresh_spotify()),
+)
+
+
+def push_app_settings(settings):
+    if target_enabled("terminal", settings) and settings.get("fontMono"):
+        push_terminal_font(settings["fontMono"])
+    prepare_app_backgrounds(settings)
+
+
+def push_palette(colors, settings=None):
+    settings = theme_settings() if settings is None else settings
+    # Shared shell state must stay current even when Telegram is opted out.
+    ensure_state_dir()
+    with open(APP_PALETTE_FILE, "w", encoding="utf-8") as handle:
+        json.dump(colors, handle)
+    for target, write in PALETTE_WRITERS:
+        if not target_enabled(target, settings):
+            continue
+        if target == "strata":
+            try:
+                write(colors)
+            except (OSError, ValueError, KeyError) as error:
+                sys.stderr.write(f"Cannot write Strata theme: {error}\n")
+        else:
+            write(colors)
+    push_app_settings(settings)
+
+
 def main():
     actions = ("list-wallpapers | list-animated | get-current | get-state | "
                "set-wallpaper <path> [transition] | "
                "restore | extract-colors [path] | set-theme <id> | "
                "push-terminal-palette <json> | push-terminal-font <family> | "
-               "prepare-telegram | prepare-strata | prepare-app-backgrounds")
+               "prepare-telegram | prepare-strata | prepare-app-backgrounds | "
+               "push-app-settings | target-enabled <id>")
     if len(sys.argv) < 2:
         sys.stderr.write(f"Usage: theme_manager.py {actions}\n")
         sys.exit(1)
@@ -3038,34 +3126,28 @@ def main():
     elif action == "set-theme" and argument:
         set_theme(argument)
     elif action == "push-terminal-palette" and argument:
-        colors = json.loads(argument)
-        push_terminal_palette(colors)
-        omp_theme.emit(colors)
-        write_btop_theme(colors)
-        write_cava_theme(colors)
-        write_yazi_flavor(colors)
-        push_nvim_colorscheme(colors)
-        write_imv_config(colors)
-        write_gtk_theme(colors)
-        try:
-            write_strata_theme(colors)
-        except (OSError, ValueError, KeyError) as error:
-            sys.stderr.write(f"Cannot write Strata theme: {error}\n")
-        write_icon_theme(colors)
-        write_qt_theme(colors)
-        prepare_app_backgrounds()
-        write_telegram_theme(colors)
-        write_spicetify_colors(colors)
-        write_zen_css(colors)
-        refresh_spotify()
+        push_palette(json.loads(argument))
     elif action == "push-terminal-font" and argument:
+        if not target_enabled("terminal"):
+            sys.exit(LEFT_ALONE)
         push_terminal_font(argument)
     elif action == "prepare-telegram":
+        if not target_enabled("telegram"):
+            sys.exit(LEFT_ALONE)
         sys.exit(0 if prepare_telegram_theme() else 1)
     elif action == "prepare-strata":
+        if not target_enabled("strata"):
+            sys.exit(LEFT_ALONE)
         sys.exit(0 if prepare_strata_theme() else 1)
     elif action == "prepare-app-backgrounds":
-        prepare_app_backgrounds()
+        settings = theme_settings()
+        if not any(target_enabled(target, settings) for target in ("terminal", "strata")):
+            sys.exit(LEFT_ALONE)
+        prepare_app_backgrounds(settings)
+    elif action == "push-app-settings":
+        push_app_settings(theme_settings())
+    elif action == "target-enabled" and argument:
+        sys.exit(0 if target_enabled(argument) else LEFT_ALONE)
     else:
         sys.stderr.write(f"Unknown action: {action}\n")
         sys.exit(1)

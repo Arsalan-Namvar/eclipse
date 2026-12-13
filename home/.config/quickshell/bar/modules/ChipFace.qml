@@ -28,6 +28,7 @@ Item {
     property string moduleId: ""
     property string shape: ModuleService.shapeOf(root.moduleId)
     property real reveal: 1
+    property var device: null
 
     // In a shared capsule the ring is drawn at 0.85 so it doesn't touch the
     // capsule outline; alone and closed, it is the capsule.
@@ -35,13 +36,16 @@ Item {
 
     // Only a module that measures has a ring, whatever shape is asked for.
     readonly property bool ring: root.shape === "ring" && ModuleService.ringed.indexOf(root.moduleId) >= 0
-    readonly property string value: ModuleService.valueOf(root.moduleId)
+    readonly property string value: root.device
+        ? `${root.device.name} ${Math.round(root.device.level * 100)}%`
+        : ModuleService.valueOf(root.moduleId)
     readonly property bool figured: root.value !== ""
     readonly property int size: Math.round(Theme.capsuleHeight * 0.44)
     readonly property int pad: root.alone ? 11 : 8
     readonly property int spacing: 5
     readonly property int limit: ModuleService.figureLimit(root.moduleId)
-    readonly property color tint: ModuleService.tintOf(root.moduleId)
+    readonly property color tint: root.device && root.device.level < 0.2
+        ? Theme.indicatorBad : ModuleService.tintOf(root.moduleId)
 
     readonly property real markWidth: root.ring ? Theme.capsuleHeight : glyph.width
     readonly property real figureRoom: root.figured ? root.spacing + figure.width : 0
@@ -75,12 +79,13 @@ Item {
             id: symbol
 
             anchors.centerIn: parent
-            text: ModuleService.glyphOf(root.moduleId)
+            text: root.device ? root.device.glyph : ModuleService.glyphOf(root.moduleId)
             font.family: Theme.fontMono
             font.pixelSize: root.size
-            color: root.tint
+            color: weatherArt.shown ? "transparent" : root.tint
 
             Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+            WeatherArt { id: weatherArt; name: root.moduleId === "weather" && WeatherService.available ? WeatherService.icon : "" }
         }
     }
 
@@ -95,10 +100,26 @@ Item {
 
         Loader {
             anchors.fill: parent
-            active: root.ring && root.moduleId !== ""
+            active: root.ring && root.moduleId !== "" && root.moduleId !== "devices"
             sourceComponent: Module {
                 moduleId: root.moduleId
                 compact: true
+            }
+        }
+
+        RingIndicator {
+            anchors.fill: parent
+            visible: root.ring && root.moduleId === "devices"
+            progress: root.device ? root.device.level : 0
+            thickness: 2.5
+            trackColor: Theme.indicatorDim
+            fillColor: root.device && root.device.charging ? Theme.indicatorGood : root.tint
+            Text {
+                anchors.centerIn: parent
+                text: root.device ? root.device.glyph : ModuleService.glyphOf(root.moduleId)
+                font.family: Theme.fontMono
+                font.pixelSize: Math.round(Theme.capsuleHeight * 0.38)
+                color: root.tint
             }
         }
     }

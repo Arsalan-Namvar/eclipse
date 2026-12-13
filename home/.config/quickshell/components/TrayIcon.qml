@@ -29,26 +29,33 @@ Item {
     readonly property string panelIcon: root.named !== ""
         ? `file:///usr/share/icons/Papirus-Dark/22x22/panel/${root.named}.svg` : ""
 
-    property bool fallback: false
-    onIconChanged: root.fallback = false
-
+    // Keep source selection out of image status handlers: changing tray
+    // icons can otherwise retrigger their own failed themed lookup.
     Image {
-        id: picture
+        id: themed
 
         anchors.fill: parent
         sourceSize.width: root.width * 2
         sourceSize.height: root.height * 2
-        source: root.panelIcon !== "" && !root.fallback ? root.panelIcon : root.icon
+        source: root.panelIcon
         visible: false
-        onStatusChanged: {
-            if (status === Image.Error && !root.fallback)
-                root.fallback = true
-        }
     }
 
+    Image {
+        id: own
+
+        anchors.fill: parent
+        sourceSize.width: root.width * 2
+        sourceSize.height: root.height * 2
+        source: themed.status === Image.Ready ? "" : root.icon
+        visible: false
+    }
+
+    readonly property Item picture: themed.status === Image.Ready ? themed : own
+
     MultiEffect {
-        anchors.fill: picture
-        source: picture
+        anchors.fill: parent
+        source: root.picture
         saturation: -1
         brightness: 0.1
     }

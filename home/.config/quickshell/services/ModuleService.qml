@@ -39,7 +39,10 @@ Singleton {
         { id: "volume",        name: "Volume",        bar: true,  width: Theme.cardWidth, height: Theme.cardHeight(2, 0) },
         { id: "brightness",    name: "Brightness",    bar: true,  width: Theme.cardWidth, height: Theme.cardHeight(1, 0) },
         { id: "network",       name: "Network",       bar: true,  width: Theme.cardWidth, height: Theme.cardHeight(2, 0) },
+        { id: "netspeed",      name: "Network speed", bar: true,  width: Theme.cardWidth, height: Theme.cardHeight(4, Theme.cardRowGap + 36) },
+        { id: "keyboard",      name: "Keyboard",      bar: true,  width: Theme.cardWidth, height: Theme.cardHeight(1, 0) },
         { id: "bluetooth",     name: "Bluetooth",     bar: true,  width: Theme.cardWidth, height: Theme.cardHeight(3, 0) },
+        { id: "devices",       name: "Devices",       bar: true,  width: Theme.cardWidth, height: Theme.cardHeight(1, 0) },
         { id: "notifications", name: "Notifications", bar: true,  width: Theme.cardWidth, height: Theme.cardHeight(7, 0) },
         { id: "weather",       name: "Weather",       bar: true,  width: Theme.cardWidth, height: Theme.cardHeight(0, 50) },
         { id: "screentime",    name: "Screen time",   bar: true,  width: Theme.cardWidth, height: Theme.cardHeight(4, Theme.cardRowGap + 44) },
@@ -147,7 +150,7 @@ Singleton {
     // A state or a count (the network, the bell, the date, the pending
     // updates) has nothing to fill, so it keeps its symbol in either shape.
     readonly property var ringed: ["media", "timer", "battery", "volume",
-        "brightness", "stats"]
+        "brightness", "stats", "devices"]
 
     // A piece's own shape when it has one, the bar's when it does not.
     function shapeOf(id: string, own: var): string {
@@ -164,8 +167,14 @@ Singleton {
     // One table for each module's symbol and figure (bar, glance, settings).
     function glyphOf(id: string): string {
         switch (id) {
+        case "keyboard":
+            return "󰌌"
         case "network":
             return NetworkService.icon
+        case "netspeed":
+            return "󰓅"
+        case "devices":
+            return "󰂯"
         case "bluetooth":
             return BluetoothService.icon
         case "volume":
@@ -200,8 +209,12 @@ Singleton {
     // connection shows its name, an empty bell "0", an idle countdown "0:00".
     function valueOf(id: string): string {
         switch (id) {
+        case "devices":
+            return `${DeviceService.devices.length}`
+        case "keyboard":
+            return KeyboardService.shortCode
         case "volume":
-            return AudioService.muted ? "Muted" : `${AudioService.volume}%`
+            return AudioService.muted ? Tr.t("Muted") : `${AudioService.volume}%`
         case "brightness":
             return `${BrightnessService.percent}%`
         case "battery":
@@ -216,7 +229,7 @@ Singleton {
             return `${NotificationService.history.length}`
         case "media":
             return MediaService.available
-                ? (MediaService.title || MediaService.identity || "Playing") : "Nothing playing"
+                ? (MediaService.title || MediaService.identity || Tr.t("Playing")) : Tr.t("Nothing playing")
         case "timer":
             return TimerService.running ? TimerService.display : "0:00"
         case "omp":
@@ -225,10 +238,12 @@ Singleton {
             return `${StatsService.cpu.toFixed(0)}%`
         case "network":
             return NetworkService.connectionName
+        case "netspeed":
+            return `↓ ${StatsService.rate(StatsService.networkDown)}  ↑ ${StatsService.rate(StatsService.networkUp)}`
         case "bluetooth":
             return BluetoothService.summary
         case "calendar":
-            return Qt.formatDate(root.today.date, "ddd d")
+            return Tr.date(root.today.date, "ddd d")
         }
         return ""
     }
@@ -246,6 +261,7 @@ Singleton {
             return 150
         case "network":
         case "bluetooth":
+        case "devices":
             return 110
         }
         return 0
@@ -388,7 +404,7 @@ Singleton {
         ? Math.ceil(root.timeMetrics.advanceWidth("20:48")) : 0
     readonly property int glanceTime: root.timeMetrics.font.family !== ""
         ? Math.max(root.glanceTimeBase, Math.ceil(root.timeMetrics.advanceWidth(
-            Qt.formatTime(new Date(2000, 0, 1, 20, 48, 58), SettingsService.clockFormat))))
+            Tr.date(new Date(2000, 0, 1, 20, 48, 58), SettingsService.clockFormat))))
         : 0
     readonly property FontMetrics timeMetrics: FontMetrics {
         font.family: Theme.fontFamily
@@ -444,6 +460,10 @@ Singleton {
         if (id === "network" || id === "bluetooth")
             return { width: 420, height: 500 }
         const item = root.entry(id)
+        if (id === "devices")
+            return { width: item.width, height: Theme.cardHeight(Math.min(6, Math.max(1, DeviceService.devices.length)), 0) }
+        if (id === "keyboard")
+            return { width: item.width, height: Theme.cardHeight(Math.min(6, Math.max(1, KeyboardService.layoutList.length)), 0) }
         if (id === "notifications")
             return { width: item.width,
                      height: Theme.cardHeight(Math.min(6, NotificationService.history.length) + 1, 0) }
@@ -454,7 +474,8 @@ Singleton {
         if (id === "tasks")
             return { width: item.width, height: Theme.cardHeight(Math.min(3, TasksService.queue.length) + 1, 0) }
         if (id === "battery")
-            return { width: item.width, height: Theme.cardHeight(BatteryService.healthKnown ? 3 : 2, 0) }
+            return { width: item.width, height: Theme.cardHeight(BatteryService.healthKnown ? 3 : 2,
+                SystemService.powerAvailable ? Theme.cardRowGap + Theme.segmentHeight : 0) }
         if (id === "volume")
             return { width: item.width, height: Theme.cardHeight(AudioService.cardRows, 0) }
         if (id === "brightness")
@@ -473,6 +494,11 @@ Singleton {
 
     onOpenGoneChanged: {
         if (root.openGone)
+            Qt.callLater(root.closeUnavailable)
+    }
+
+    function closeUnavailable(): void {
+        if (root.openGone)
             root.close()
     }
 
@@ -484,6 +510,22 @@ Singleton {
         root.activationRequested(id)
     }
 
+
+    // One source owns the hover card; destroying an old chip cannot clear a new one.
+    property Item peekSource: null
+    property string peekText: ""
+
+    function showPeek(source: Item, text: string): void {
+        root.peekText = text
+        root.peekSource = source
+    }
+
+    function hidePeek(source: Item): void {
+        if (root.peekSource !== source)
+            return
+        root.peekSource = null
+        root.peekText = ""
+    }
     // A module asking for a standalone island panel.
     signal panelRequested(string panel)
 
@@ -502,6 +544,10 @@ Singleton {
         if (root.isButton(id))
             return true
         switch (id) {
+        case "devices":
+            return DeviceService.devices.length > 0
+        case "keyboard":
+            return KeyboardService.available
         case "clock":
         case "calendar":
         case "timer":
@@ -529,6 +575,7 @@ Singleton {
             // Builds the service, which runs its first fetch.
             return WeatherService.available
         case "stats":
+        case "netspeed":
             // The sampler runs from boot (shell.qml touches it).
             return true
         case "screentime":

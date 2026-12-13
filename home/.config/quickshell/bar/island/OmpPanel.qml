@@ -38,14 +38,14 @@ ColumnLayout {
             font.weight: Font.DemiBold
             Layout.fillWidth: true
         }
-        PillButton { text: "Launch"; icon: "󰐕"; onClicked: OmpService.launch() }
+        PillButton { text: Tr.t("Launch"); icon: "󰐕"; onClicked: OmpService.launch() }
         IconButton { icon: "󰑐"; onClicked: OmpService.refresh() }
     }
 
     OmpLabel {
         Layout.fillWidth: true
         visible: OmpService.error !== ""
-        text: OmpService.error
+        text: Tr.t(OmpService.error)
         color: Theme.red
         wrapMode: Text.WordWrap
     }
@@ -84,7 +84,7 @@ ColumnLayout {
                             spacing: 2
                             OmpLabel {
                                 Layout.fillWidth: true
-                                text: option.modelData.name || "Untitled session"
+                                text: option.modelData.name || Tr.t("Untitled session")
                                 color: Theme.text
                                 font.weight: option.picked ? Font.DemiBold : Font.Normal
                             }
@@ -94,7 +94,7 @@ ColumnLayout {
                                 font.pixelSize: Theme.fontSizeLabel
                             }
                         }
-                        OmpLabel { text: option.modelData.state; color: root.stateColor(option.modelData.state) }
+                        OmpLabel { text: Tr.tIn("omp", option.modelData.state); color: root.stateColor(option.modelData.state) }
                     }
                     MouseArea {
                         id: press
@@ -114,15 +114,15 @@ ColumnLayout {
         spacing: 6
         OmpLabel {
             Layout.fillWidth: true
-            text: OmpService.sessions.length ? "Select a session" : "No connected sessions"
+            text: OmpService.sessions.length ? Tr.t("Select a session") : Tr.t("No connected sessions")
             color: Theme.text
             font.pixelSize: Theme.fontSizeMedium
             font.weight: Font.DemiBold
         }
         OmpLabel {
             Layout.fillWidth: true
-            text: OmpService.sessions.length ? "Your selection stays put when terminal focus changes."
-                : "Launch OMP in ~/Work. Local session status appears here; choose a session to inspect it."
+            text: OmpService.sessions.length ? Tr.t("Your selection stays put when terminal focus changes.")
+                : Tr.t("Launch OMP in ~/Work. Local session status appears here; choose a session to inspect it.")
             wrapMode: Text.WordWrap
         }
     }
@@ -135,12 +135,12 @@ ColumnLayout {
             Layout.fillWidth: true
             OmpLabel {
                 Layout.fillWidth: true
-                text: root.session?.name || "Untitled session"
+                text: root.session?.name || Tr.t("Untitled session")
                 color: Theme.text
                 font.pixelSize: Theme.fontSizeMedium
                 font.weight: Font.DemiBold
             }
-            OmpLabel { text: OmpService.state; color: root.stateColor(OmpService.state) }
+            OmpLabel { text: Tr.tIn("omp", OmpService.state); color: root.stateColor(OmpService.state) }
         }
         OmpLabel {
             Layout.fillWidth: true
@@ -150,14 +150,14 @@ ColumnLayout {
         }
         OmpLabel {
             Layout.fillWidth: true
-            text: (root.session?.provider || "Provider unavailable") + " / " + (root.session?.model || "Model unavailable")
+            text: (root.session?.provider || Tr.t("Provider unavailable")) + " / " + (root.session?.model || Tr.t("Model unavailable"))
         }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.borderIn(QsWindow.window) }
         RowLayout {
             Layout.fillWidth: true
-            OmpLabel { text: "Context estimate"; Layout.fillWidth: true }
+            OmpLabel { text: Tr.t("Context estimate"); Layout.fillWidth: true }
             OmpLabel {
-                text: root.contextKnown ? root.session.context.percent.toFixed(1) + "%" : "Unavailable"
+                text: root.contextKnown ? root.session.context.percent.toFixed(1) + "%" : Tr.t("Unavailable")
                 color: root.contextKnown ? Theme.accent : Theme.textMuted
                 font.family: Theme.fontMono
             }
@@ -165,8 +165,8 @@ ColumnLayout {
         UsageBar { Layout.fillWidth: true; visible: root.contextKnown; progress: OmpService.contextFraction }
         OmpLabel {
             Layout.fillWidth: true
-            text: root.contextKnown ? OmpService.count(root.session.context.tokens) + " / " + OmpService.count(root.session.context.window) + " tokens"
-                : "OMP has not reported a context capacity."
+            text: root.contextKnown ? OmpService.count(root.session.context.tokens) + " / " + Tr.t("%1 tokens").arg(OmpService.count(root.session.context.window))
+                : Tr.t("OMP has not reported a context capacity.")
             font.pixelSize: Theme.fontSizeLabel
         }
         GridLayout {
@@ -174,17 +174,17 @@ ColumnLayout {
             columns: 3
             columnSpacing: 12
             rowSpacing: 10
-            OmpMetric { label: "Session tokens"; value: OmpService.count(root.session?.tokens) }
-            OmpMetric { label: "Input / output"; value: OmpService.count(root.session?.input) + " / " + OmpService.count(root.session?.output) }
-            OmpMetric { label: "Cost estimate · USD"; value: typeof root.session?.cost === "number" ? "$" + root.session.cost.toFixed(4) : "Unavailable" }
-            OmpMetric { label: "Cache read"; value: OmpService.count(root.session?.cacheRead) }
-            OmpMetric { label: "Cache write"; value: OmpService.count(root.session?.cacheWrite) }
-            OmpMetric { label: "Last observed"; value: root.session ? Qt.formatDateTime(new Date(root.session.observed), "HH:mm:ss") : "Unavailable" }
+            OmpMetric { label: Tr.t("Session tokens"); value: OmpService.count(root.session?.tokens) }
+            OmpMetric { label: Tr.t("Input / output"); value: OmpService.count(root.session?.input) + " / " + OmpService.count(root.session?.output) }
+            OmpMetric { label: Tr.t("Cost estimate · USD"); value: typeof root.session?.cost === "number" ? "$" + root.session.cost.toFixed(4) : Tr.t("Unavailable") }
+            OmpMetric { label: Tr.t("Cache read"); value: OmpService.count(root.session?.cacheRead) }
+            OmpMetric { label: Tr.t("Cache write"); value: OmpService.count(root.session?.cacheWrite) }
+            OmpMetric { label: Tr.t("Last observed"); value: root.session ? Qt.formatDateTime(new Date(root.session.observed), "HH:mm:ss") : Tr.t("Unavailable") }
         }
         OmpLabel {
             Layout.fillWidth: true
-            text: root.historical ? "Last observation · this session is " + OmpService.state + ". No replacement selected."
-                : "Session counters and estimates—not account limits or billing."
+            text: root.historical ? Tr.t("Last observation · this session is %1. No replacement selected.").arg(Tr.tIn("omp", OmpService.state))
+                : Tr.t("Session counters and estimates—not account limits or billing.")
             wrapMode: Text.WordWrap
             color: root.historical ? Theme.accent : Theme.textMuted
             font.pixelSize: Theme.fontSizeLabel

@@ -27,9 +27,15 @@ import "../theme"
 Singleton {
     id: root
 
-    // Passive items ask not to be shown.
-    readonly property var items: SystemTray.items.values
+    // Keep hidden applications available in Settings; passive items opt out.
+    readonly property var all: SystemTray.items.values
         .filter(item => item.status !== Status.Passive)
+
+    // Hiding an icon does not unregister or stop its application.
+    readonly property var items: {
+        const hidden = Array.from(SettingsService.trayHidden ?? [])
+        return root.all.filter(item => hidden.indexOf(item.id) < 0)
+    }
 
     // ── THE OPEN MENU ───────────────────────────────────────────────────────
 

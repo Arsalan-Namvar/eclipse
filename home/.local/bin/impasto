@@ -98,7 +98,7 @@ COMMANDS = {
         "": ("bar", "toggle", [], [], "hide or show the bar"),
     },
     "volume": {
-        "set": ("volume", "set", ["percent"], [], "0 to 100"),
+        "set": ("volume", "set", ["percent"], [], "0 to the configured output limit (100 or 150)"),
         "mute": ("volume", "mute", ["on|off|toggle"], [], "mute the output"),
         "": ("volume", "get", [], [], "the volume, and whether it is muted"),
     },
@@ -275,7 +275,8 @@ def version():
 
 def capture_script():
     config = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
-    return os.path.join(config, "quickshell", "scripts", "capture.py")
+    name = os.environ.get("QS_CONFIG_NAME", "")
+    return os.path.join(config, "quickshell", name, "scripts", "capture.py")
 
 
 def focused_screen():
@@ -308,9 +309,17 @@ def capture(arguments):
         answer({"error": "the screen could not be grabbed"}, True)
     if shot.get("error"):
         answer({"error": shot["error"]}, True)
+    # Interactive captures get this from CaptureService; direct captures use
+    # the same live preference when the shell is available. Without a shell,
+    # retain the helper's environment/default for standalone use.
+    environment = os.environ.copy()
+    if "IMPASTO_CAPTURE_SUFFIX" not in environment:
+        options = call("capture", "options")
+        if isinstance(options.get("suffix"), str):
+            environment["IMPASTO_CAPTURE_SUFFIX"] = options["suffix"]
     finished = subprocess.run([script, "finish", shot["path"], "--to",
                                "file" if kind == "screen" else "text"],
-                              capture_output=True, text=True, timeout=120)
+                              capture_output=True, text=True, timeout=120, env=environment)
     try:
         report = json.loads(finished.stdout.strip().splitlines()[-1])
     except (ValueError, IndexError):

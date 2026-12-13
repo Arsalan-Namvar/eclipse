@@ -28,6 +28,7 @@ Item {
     id: root
 
     property string moduleId: ""
+    property var device: null
 
     property bool alone: false
 
@@ -36,24 +37,51 @@ Item {
     property string ownFigure: ""
     property string ownWhen: ""
     readonly property string figure: ModuleService.figureOf(root.ownFigure)
+    readonly property bool cardHover: root.figure === "hover" && SettingsService.chipHover === "card"
 
     readonly property bool button: ModuleService.isButton(root.moduleId)
     readonly property var door: ModuleService.buttons[root.moduleId] ?? null
 
     Component.onCompleted: ModuleService.watch(root.moduleId, true)
-    Component.onDestruction: ModuleService.watch(root.moduleId, false)
+    Component.onDestruction: {
+        ModuleService.watch(root.moduleId, false)
+        ModuleService.hidePeek(root)
+    }
 
     readonly property bool open: root.button
         ? ModuleService.shownPanel === root.door.panel
         : ModuleService.openId === root.moduleId
 
-    // Out always, never, or while the pointer is on it.
+    // Cards leave the chip width unchanged.
     property real reveal: {
         if (root.figure === "on")
             return 1
-        if (root.figure === "hover" && mouse.containsMouse)
+        if (root.figure === "hover" && mouse.containsMouse && !root.cardHover)
             return 1
         return 0
+    }
+
+    readonly property string peekLabel: root.button ? ""
+        : `${Tr.t(ModuleService.entry(root.moduleId)?.name ?? "")}${face.value !== "" ? " · " + face.value : ""}`
+    readonly property bool peekEligible: mouse.containsMouse && root.cardHover
+        && root.visible && root.peekLabel !== ""
+    onPeekEligibleChanged: {
+        if (root.peekEligible)
+            peekIntent.restart()
+        else {
+            peekIntent.stop()
+            ModuleService.hidePeek(root)
+        }
+    }
+    onPeekLabelChanged: {
+        if (ModuleService.peekSource === root)
+            ModuleService.peekText = root.peekLabel
+    }
+
+    Timer {
+        id: peekIntent
+        interval: 280
+        onTriggered: if (root.peekEligible) ModuleService.showPeek(root, root.peekLabel)
     }
 
     // Fast, on a curve that starts quickly, so it answers the pointer at once.
@@ -96,6 +124,7 @@ Item {
 
         visible: !root.button
         moduleId: root.button || !ModuleService.shows(root.moduleId, root.ownWhen) ? "" : root.moduleId
+        device: root.device
         shape: ModuleService.shapeOf(root.moduleId, root.ownShape)
         alone: root.alone
         reveal: root.reveal
@@ -108,6 +137,8 @@ Item {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: {
+            peekIntent.stop()
+            ModuleService.hidePeek(root)
             if (root.button && root.door.panel)
                 ModuleService.togglePanel(root.door.panel)
             else if (root.button)

@@ -27,8 +27,16 @@ Singleton {
     readonly property int screenAfter: SettingsService.idleScreen
     readonly property int suspendAfter: SettingsService.idleSuspend
 
+    // Session-only: never suppress idle policy after a shell restart.
+    property bool keepAwake: false
+
+    onKeepAwakeChanged: {
+        if (root.keepAwake)
+            root.screen(true)
+    }
+
     readonly property IdleMonitor lockWatch: IdleMonitor {
-        enabled: root.lockAfter > 0
+        enabled: root.lockAfter > 0 && !root.keepAwake
         timeout: root.lockAfter * 60
         respectInhibitors: true
 
@@ -40,14 +48,14 @@ Singleton {
     }
 
     readonly property IdleMonitor screenWatch: IdleMonitor {
-        enabled: root.screenAfter > 0
+        enabled: root.screenAfter > 0 && !root.keepAwake
         timeout: root.screenAfter * 60
         respectInhibitors: true
         onIsIdleChanged: root.screen(!screenWatch.isIdle)
     }
 
     readonly property IdleMonitor sleepWatch: IdleMonitor {
-        enabled: root.suspendAfter > 0
+        enabled: root.suspendAfter > 0 && !root.keepAwake
         timeout: root.suspendAfter * 60
         respectInhibitors: true
 

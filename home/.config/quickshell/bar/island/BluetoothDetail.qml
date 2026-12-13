@@ -22,6 +22,18 @@ ColumnLayout {
 
     signal back()
 
+    Component.onCompleted: root.forceActiveFocus()
+    Keys.onPressed: event => {
+        if ((event.modifiers & ~Qt.KeypadModifier) !== Qt.NoModifier
+                || event.key < Qt.Key_1 || event.key > Qt.Key_9)
+            return
+        event.accepted = true
+        if (!event.isAutoRepeat) {
+            const device = BluetoothService.listedDevices[event.key - Qt.Key_1]
+            if (device) BluetoothService.toggleConnection(device)
+        }
+    }
+
     // No back arrow when opened from the bar, where there is nothing to go
     // back to.
     property bool backable: true
@@ -66,7 +78,7 @@ ColumnLayout {
 
             Text {
                 Layout.fillWidth: true
-                text: "Bluetooth"
+                text: Tr.t("Bluetooth")
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeMedium
@@ -76,8 +88,8 @@ ColumnLayout {
 
             Text {
                 Layout.fillWidth: true
-                text: BluetoothService.busy ? "Changing power…"
-                    : BluetoothService.blocked ? "Radio blocked · turn on to unblock"
+                text: BluetoothService.busy ? Tr.t("Changing power…")
+                    : BluetoothService.blocked ? Tr.t("Radio blocked · turn on to unblock")
                     : BluetoothService.summary
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily
@@ -104,18 +116,25 @@ ColumnLayout {
     }
 
     PillButton {
-        text: "Manage Bluetooth"
+        text: Tr.t("Manage Bluetooth")
         icon: "󰆍"
         onClicked: BluetoothService.manage()
     }
 
     Text {
         Layout.fillWidth: true
-        text: "Pair new devices, change trust, rename or forget devices in bluetui. Opens in Kitty."
+        text: Tr.t("Pair new devices, change trust, rename or forget devices in bluetui. Opens in Kitty.")
         wrapMode: Text.WordWrap
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeSmall
         color: Theme.textMuted
+    }
+
+    Text {
+        text: Tr.t("1–9 · connect or disconnect a listed device")
+        color: Theme.textMuted
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontSizeSmall
     }
 
 
@@ -125,7 +144,7 @@ ColumnLayout {
         visible: BluetoothService.listedDevices.length === 0
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
-        text: BluetoothService.enabled ? "No paired devices · add one in Manage Bluetooth" : "Bluetooth is off"
+        text: BluetoothService.enabled ? Tr.t("No paired devices · add one in Manage Bluetooth") : Tr.t("Bluetooth is off")
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeSmall
         color: Theme.textMuted
@@ -213,8 +232,8 @@ ColumnLayout {
                 anchors.right: parent.right
                 anchors.rightMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
-                text: BluetoothService.connecting(entry.modelData) ? "Working…"
-                    : entry.modelData.connected ? "Disconnect" : "Connect"
+                text: BluetoothService.connecting(entry.modelData) ? Tr.t("Working…")
+                    : entry.modelData.connected ? Tr.t("Disconnect") : Tr.t("Connect")
                 enabled: BluetoothService.enabled && !BluetoothService.busy
                     && BluetoothService.connectionDevice === null
                     && !BluetoothService.connecting(entry.modelData)
