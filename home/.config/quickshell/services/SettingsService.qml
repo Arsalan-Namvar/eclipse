@@ -448,7 +448,7 @@ Singleton {
         printErrors: true
     }
 
-    readonly property int currentKeymapVersion: 2
+    readonly property int currentKeymapVersion: 3
     readonly property var keymap: {
         const rows = []
         for (const line of root.keymapFile.text().split("\n")) {
@@ -483,7 +483,7 @@ Singleton {
         for (const row of root.keymap) {
             const kept = next[row.description]
             if (row.combination === "@removed"
-                    || (version < root.currentKeymapVersion
+                    || (version < 2
                         && (version < 1 || row.description === "Shell · Open settings")
                         && typeof kept === "string" && kept !== ""
                         && row.legacy.some(old => root.keyChord(old) === root.keyChord(kept))))

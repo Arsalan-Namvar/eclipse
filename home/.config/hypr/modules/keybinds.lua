@@ -7,8 +7,6 @@
 -- │                                                                          │
 -- ╰──────────────────────────────────────────────────────────────────────────╯
 
--- No bind uses /, ., ' or `: they are shifted or dead keys on a Spanish layout.
-
 local apps    = require("modules.programs")
 local mainMod = "SUPER"
 
@@ -45,7 +43,7 @@ hl.config({
 
 bind(mainMod .. " + Return", hl.dsp.exec_cmd(apps.terminal),     { description = "Applications · Open a terminal" })
 bind(mainMod .. " + SHIFT + F", hl.dsp.exec_cmd(apps.file_manager), { description = "Applications · Open the file manager" })
-bind(mainMod .. " + SHIFT + B", hl.dsp.exec_cmd(apps.browser),      { description = "Applications · Open the browser" })
+bind(mainMod .. " + SHIFT + Return", hl.dsp.exec_cmd(apps.browser), { description = "Applications · Open the browser" })
 bind(mainMod .. " + SHIFT + A", hl.dsp.exec_cmd(apps.agent),        { description = "Applications · Open OMP" })
 bind(mainMod .. " + SHIFT + E", hl.dsp.exec_cmd(apps.editor),       { description = "Applications · Open the editor" })
 bind(mainMod .. " + SHIFT + M", hl.dsp.exec_cmd(apps.music),        { description = "Applications · Open Spotify" })
@@ -345,35 +343,35 @@ bind("SUPER_L", hl.dsp.global("quickshell:superTap"),
      { description = "Shell · Open the launcher when Super is tapped", release = true, ignore_mods = true })
 bind("SUPER_L", hl.dsp.global("quickshell:workspaceNumber"),
      { description = "Shell · Show the workspace numbers while Super is held", ignore_mods = true, non_consuming = true })
-bind(mainMod .. " + CTRL + A",  hl.dsp.global("quickshell:controls"),   { description = "Shell · Open the control centre" })
+bind(mainMod .. " + ALT + space", hl.dsp.global("quickshell:controls"), { description = "Shell · Open the control centre" })
 bind(mainMod .. " + TAB",       hl.dsp.global("quickshell:overview"),   { description = "Shell · Open the workspace overview" })
 bind(mainMod .. " + comma",     hl.dsp.global("quickshell:settings"),   { description = "Shell · Open settings" })
 bind(mainMod .. " + CTRL + W",  hl.dsp.global("quickshell:appearance"), { description = "Shell · Open appearance" })
 bind(mainMod .. " + CTRL + T",  hl.dsp.global("quickshell:palette"),    { description = "Shell · Open the palette" })
 bind(mainMod .. " + CTRL + U",  hl.dsp.global("quickshell:stats"),      { description = "Shell · Open system statistics" })
-bind(mainMod .. " + SHIFT + N", hl.dsp.global("quickshell:notes"),      { description = "Shell · Open the notes" })
-bind(mainMod .. " + SHIFT + K", hl.dsp.global("quickshell:board"),      { description = "Shell · Open the task board" })
-bind("", hl.dsp.global("quickshell:media"),               { description = "Shell · Open the media panel" })
-bind("", hl.dsp.global("quickshell:wifi"),                { description = "Shell · Open Wi-Fi" })
-bind("", hl.dsp.global("quickshell:bluetooth"),           { description = "Shell · Open Bluetooth" })
-bind("", hl.dsp.global("quickshell:sound"),               { description = "Shell · Open sound" })
-bind("", hl.dsp.global("quickshell:dismissNotification"), { description = "Shell · Dismiss the notification" })
+bind(mainMod .. " + CTRL + N",  hl.dsp.global("quickshell:notes"),      { description = "Shell · Open the notes" })
+bind(mainMod .. " + CTRL + K",  hl.dsp.global("quickshell:board"),      { description = "Shell · Open the task board" })
+bind(mainMod .. " + CTRL + M",  hl.dsp.global("quickshell:media"),      { description = "Shell · Open the media panel" })
+bind(mainMod .. " + CTRL + I",  hl.dsp.global("quickshell:wifi"),       { description = "Shell · Open Wi-Fi" })
+bind(mainMod .. " + CTRL + B",  hl.dsp.global("quickshell:bluetooth"),  { description = "Shell · Open Bluetooth" })
+bind(mainMod .. " + CTRL + O",  hl.dsp.global("quickshell:sound"),      { description = "Shell · Open sound" })
+bind(mainMod .. " + period",    hl.dsp.global("quickshell:dismissNotification"), { description = "Shell · Dismiss the notification" })
 
-bind(mainMod .. " + CTRL + K",  hl.dsp.global("quickshell:keys"),       { description = "Shell · Show every key" })
+bind(mainMod .. " + K",         hl.dsp.global("quickshell:keys"),       { description = "Shell · Show every key" })
 
 -- · zen: hide the bar, without affecting the retained edge surfaces
-bind(mainMod .. " + CTRL + B",  hl.dsp.global("quickshell:zen"),        { description = "Shell · Hide or show the bar" })
-bind(mainMod .. " + CTRL + G",  hl.dsp.global("quickshell:game"),       { description = "Shell · Turn game mode on or off" })
+bind(mainMod .. " + CTRL + Z",  hl.dsp.global("quickshell:zen"),        { description = "Shell · Hide or show the bar" })
+bind(mainMod .. " + G",         hl.dsp.global("quickshell:game"),       { description = "Shell · Turn game mode on or off" })
 
 -- · packages panel (pacman + AUR); installs run in a terminal
 bind(mainMod .. " + CTRL + P",  hl.dsp.global("quickshell:packages"),   { description = "Shell · Open the packages" })
-bind(mainMod .. " + SHIFT + V", hl.dsp.global("quickshell:machines"),   { description = "Shell · Open the virtual machines" })
-bind(mainMod .. " + SHIFT + D", hl.dsp.global("quickshell:servers"),    { description = "Shell · Open the development servers" })
+bind(mainMod .. " + CTRL + V",  hl.dsp.global("quickshell:machines"),   { description = "Shell · Open the virtual machines" })
+bind(mainMod .. " + CTRL + S",  hl.dsp.global("quickshell:servers"),    { description = "Shell · Open the development servers" })
 bind(mainMod .. " + SHIFT + Y", hl.dsp.global("quickshell:screentime"), { description = "Shell · Open the screen time" })
 bind(mainMod .. " + SHIFT + W", hl.dsp.global("quickshell:camera"),     { description = "Shell · Open the camera effects" })
 
 -- · clipboard history is a launcher mode
-bind(mainMod .. " + CTRL + V",  hl.dsp.global("quickshell:clipboard"),  { description = "Shell · Open the clipboard history" })
+bind(mainMod .. " + ALT + V",   hl.dsp.global("quickshell:clipboard"),  { description = "Shell · Open the clipboard history" })
 
 -- Terminals use Ctrl+Shift+C/V: Ctrl+C interrupts, and Shift+Insert may paste
 -- the primary selection rather than the clipboard. Cut is deliberately inert.
@@ -404,7 +402,7 @@ bind(mainMod .. " + X", clipboard_shortcut("cut"), { description = "Clipboard ·
 bind(mainMod .. " + CTRL + E",  hl.dsp.global("quickshell:emoji"),      { description = "Shell · Pick an emoji" })
 
 -- · colour picker (hyprpicker); the result goes to the clipboard
-bind(mainMod .. " + CTRL + I",  hl.dsp.global("quickshell:picker"),     { description = "Shell · Pick a colour off the screen" })
+bind(mainMod .. " + I",         hl.dsp.global("quickshell:picker"),     { description = "Shell · Pick a colour off the screen" })
 
 -- · capture surface. The direct captures below are unbound by default and
 -- · can be assigned in Settings → Keys.

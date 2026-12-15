@@ -1,9 +1,9 @@
-# eclipse-keymap=2
+# eclipse-keymap=3
 # description<TAB>default combination<TAB>inherited combinations separated by |
 # Empty default means unbound; @removed retires an action and its saved overrides.
 Applications · Open a terminal	SUPER + Return	SUPER + Return
 Applications · Open the file manager	SUPER + SHIFT + F	SUPER + E
-Applications · Open the browser	SUPER + SHIFT + B	SUPER + B
+Applications · Open the browser	SUPER + SHIFT + Return	SUPER + B
 Applications · Open OMP	SUPER + SHIFT + A	
 Applications · Open the editor	SUPER + SHIFT + E	
 Applications · Open Spotify	SUPER + SHIFT + M	
@@ -69,7 +69,7 @@ Session · Exit Hyprland		SUPER + SHIFT + E
 Utilities · Turn the screen off or back on	SUPER + CTRL + D	SUPER + SHIFT + D
 Utilities · Restart the shell		SUPER + CTRL + R
 Shell · Open the launcher	SUPER + Space	SUPER + Space
-Shell · Open the control centre	SUPER + CTRL + A	SUPER + A
+Shell · Open the control centre	SUPER + ALT + space	SUPER + A
 Shell · Open the workspace overview	SUPER + Tab	SUPER + Tab
 Shell · Open settings	SUPER + comma	SUPER + CTRL + S
 Shell · Open appearance	SUPER + CTRL + W	SUPER + T
@@ -77,25 +77,25 @@ Shell · Open the palette	SUPER + CTRL + T	SUPER + SHIFT + T
 Shell · Open system statistics	SUPER + CTRL + U	SUPER + U
 Shell · Open the pet	@removed	
 Shell · Open the games	@removed	
-Shell · Open the notes	SUPER + SHIFT + N	SUPER + S|SUPER + SHIFT + N
-Shell · Open the task board	SUPER + SHIFT + K	SUPER + K
-Shell · Open the media panel		
-Shell · Open Wi-Fi		
-Shell · Open Bluetooth		
-Shell · Open sound		
-Shell · Dismiss the notification		
-Shell · Show every key	SUPER + CTRL + K	SUPER + H
-Shell · Hide or show the bar	SUPER + CTRL + B	SUPER + CTRL + B
+Shell · Open the notes	SUPER + CTRL + N	SUPER + S|SUPER + SHIFT + N
+Shell · Open the task board	SUPER + CTRL + K	SUPER + K
+Shell · Open the media panel	SUPER + CTRL + M	
+Shell · Open Wi-Fi	SUPER + CTRL + I	
+Shell · Open Bluetooth	SUPER + CTRL + B	
+Shell · Open sound	SUPER + CTRL + O	
+Shell · Dismiss the notification	SUPER + period	
+Shell · Show every key	SUPER + K	SUPER + H
+Shell · Hide or show the bar	SUPER + CTRL + Z	SUPER + CTRL + B
 Shell · Hide or show the desktop widgets	@removed	
-Shell · Turn game mode on or off	SUPER + CTRL + G	SUPER + SHIFT + G
+Shell · Turn game mode on or off	SUPER + G	SUPER + SHIFT + G
 Shell · Open the packages	SUPER + CTRL + P	SUPER + I
-Shell · Open the virtual machines	SUPER + SHIFT + V	SUPER + SHIFT + M
-Shell · Open the development servers	SUPER + SHIFT + D	SUPER + O
+Shell · Open the virtual machines	SUPER + CTRL + V	SUPER + SHIFT + M
+Shell · Open the development servers	SUPER + CTRL + S	SUPER + O
 Shell · Open the screen time	SUPER + SHIFT + Y	SUPER + Y
 Shell · Open the camera effects	SUPER + SHIFT + W	SUPER + SHIFT + W
-Shell · Open the clipboard history	SUPER + CTRL + V	SUPER + V
+Shell · Open the clipboard history	SUPER + ALT + V	SUPER + V
 Shell · Pick an emoji	SUPER + CTRL + E	SUPER + period
-Shell · Pick a colour off the screen	SUPER + CTRL + I	SUPER + SHIFT + C
+Shell · Pick a colour off the screen	SUPER + I	SUPER + SHIFT + C
 Shell · Open the capture surface	SUPER + CTRL + C	SUPER + SHIFT + S|SUPER + CTRL + C
 Shell · Open the capture surface, from Print	Print	Print
 Shell · Start or stop recording the screen	SUPER + CTRL + R	SUPER + SHIFT + R

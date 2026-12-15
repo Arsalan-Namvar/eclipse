@@ -20,7 +20,7 @@ Eclipse adds independent monitor-local numbered workspaces, directional movement
 | Terminal | Super + Enter |
 | Launcher | Super + Space |
 | Strata | Super + Shift + F |
-| Zen | Super + Shift + B |
+| Zen | Super + Shift + Enter |
 | Close window | Super + W |
 | Scratchpad show/hide | Super + S |
 | Send window to scratchpad | Super + Shift + S |

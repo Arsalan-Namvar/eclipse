@@ -1,6 +1,6 @@
 -- Shared accepted defaults and saved-profile migration. Descriptions are the
 -- stable identifiers used by Hyprland, QML profiles and keys.tsv.
-local M = { version = 2 }
+local M = { version = 3 }
 
 local source = debug.getinfo(1, "S").source
 local directory = assert(source:match("^@(.*/)"), "Cannot locate the keyboard map module")
@@ -62,7 +62,7 @@ function M.migrate(overrides, version)
     end
     for _, row in ipairs(rows) do
         local kept = next_keys[row.description]
-        if (version or 0) < M.version and kept and kept ~= ""
+        if (version or 0) < 2 and kept and kept ~= ""
                 and ((version or 0) < 1 or row.description == "Shell · Open settings") then
             for _, old in ipairs(row.legacy) do
                 if M.normalize(old) == M.normalize(kept) then

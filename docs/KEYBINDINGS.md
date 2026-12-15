@@ -5,7 +5,8 @@
 The owner accepted this entire map as the initial implementation baseline,
 including rows originally labeled Proposed below, no-default actions, and
 hardware bindings. Those labels record the review stage, not pending approval.
-This is not installed configuration. All bindings remain subject to comfort
+The table incorporates the owner's current desktop shortcuts as Eclipse defaults.
+All bindings remain subject to comfort
 testing, especially the monitor-transfer chord the owner finds awkward.
 `Super` means the keyboard's Windows/Meta key; `Number` is 1–9 or 0 for 10.
 The detailed behavior and acceptance criteria remain in `DESIGN.md`.
@@ -16,15 +17,15 @@ The detailed behavior and acceptance criteria remain in `DESIGN.md`.
 | --- | --- | --- |
 | Kitty | Super + Enter | Accepted |
 | Strata | Super + Shift + F | Accepted |
-| Zen with Sine | Super + Shift + B | Accepted |
+| Zen with Sine | Super + Shift + Enter | Accepted |
 | OMP, general session in ~/Work | Super + Shift + A | Proposed |
 | Neovim/LazyVim in Kitty | Super + Shift + E | Proposed |
-| Notes in the island | Super + Shift + N | Proposed |
-| Task board | Super + Shift + K | Proposed |
+| Notes in the island | Super + Ctrl + N | Accepted |
+| Task board | Super + Ctrl + K | Accepted |
 | Spotify | Super + Shift + M | Proposed |
 | Telegram | Super + Shift + T | Proposed |
-| Virtual machines | Super + Shift + V | Proposed |
-| Development servers | Super + Shift + D | Proposed |
+| Virtual machines | Super + Ctrl + V | Accepted |
+| Development servers | Super + Ctrl + S | Accepted |
 | Screen-time panel | Super + Shift + Y | Proposed |
 | Webcam-effects panel | Super + Shift + W | Proposed |
 
@@ -60,7 +61,7 @@ without its UI or close-confirmation settings. **Prefix** means press
 
 Workspace corresponds to a tmux session; tab corresponds to a tmux window.
 Other Herdr shortcuts retain the application's defaults. Eclipse's global
-shortcut-reference action on Super + Ctrl + K remains unchanged.
+shortcut-reference action uses Super + K.
 
 ## Windows, workspaces, and monitors
 
@@ -108,19 +109,24 @@ changes hide it. Do not add a second workspace-trading action on monitor keys.
 | Universal copy | Super + C | Accepted |
 | Universal paste | Super + V | Accepted |
 | Universal cut where applicable | Super + X | Accepted |
-| Clipboard history in island | Super + Ctrl + V | Accepted |
+| Clipboard history in island | Super + Alt + V | Accepted |
 | Settings | Super + comma | Accepted; deployed with keymap version 2 |
-| Control centre | Super + Ctrl + A | Proposed |
+| Control centre | Super + Alt + Space | Accepted |
+| Media panel | Super + Ctrl + M | Accepted |
+| Wi-Fi panel | Super + Ctrl + I | Accepted |
+| Bluetooth panel | Super + Ctrl + B | Accepted |
+| Sound panel | Super + Ctrl + O | Accepted |
+| Dismiss notification | Super + period | Accepted |
 | Appearance / wallpaper | Super + Ctrl + W | Proposed |
 | Fixed palette picker | Super + Ctrl + T | Proposed |
 | System statistics | Super + Ctrl + U | Proposed |
 | Package panel | Super + Ctrl + P | Proposed |
-| Shortcut reference sheet | Super + Ctrl + K | Proposed |
-| Hide/show bar | Super + Ctrl + B | Proposed; retain inherited behavior |
-| Reduced-effects Game mode | Super + Ctrl + G | Proposed |
+| Shortcut reference sheet | Super + K | Accepted |
+| Hide/show bar | Super + Ctrl + Z | Accepted |
+| Reduced-effects Game mode | Super + G | Accepted |
 | Capture surface | Super + Ctrl + C | Proposed |
 | Start/stop screen recording | Super + Ctrl + R | Proposed |
-| Color picker | Super + Ctrl + I | Proposed |
+| Color picker | Super + I | Accepted |
 | Emoji picker | Super + Ctrl + E | Proposed |
 | Turn screen off/on manually | Super + Ctrl + D | Proposed |
 | Switch English/Persian | Caps Lock | Accepted default |
@@ -142,14 +148,17 @@ The target uses English plus Persian Windows (`us,ir` / `,winkeys`), matching
 the main laptop's Fcitx Persian mapping, with Caps Lock switching retained.
 The owner physically confirmed the shortcut in both layouts and Persian typing.
 
+Keymap version 3 adopts the owner's current desktop layout as the default.
+Explicit profile choices, including unbound shortcuts, still win over defaults.
+For example, a profile that explicitly uses Super + Ctrl + V for clipboard
+history keeps it and leaves Virtual Machines unbound.
 
 ## No dedicated keyboard shortcut by default (proposed)
 
 - OMP usage/session panel: control-centre entry and `>` search, distinct from
   launching OMP. Its selectable-session behavior remains as agreed.
 - VPN management: Settings; connect/disconnect in the network/Wi-Fi panel.
-- Individual network/audio/Bluetooth/brightness/night-light details: existing
-  bar/control-centre navigation, not a new hotkey for every panel.
+- Individual brightness and night-light details: existing bar/control-centre navigation.
 - Individual capture modes (region/window/screen/annotation/OCR): retained capture
   UI and editable shortcut entries, unbound by default as in the inherited map.
 - Force-kill window, direct logout, and shell restart: no default key chord.
@@ -177,7 +186,7 @@ as a redundant default session-menu chord; do not replace it with close-all.
 - Layout cycling moves off Super + Shift + L; locking moves off Super + L.
 - Recording takes Super + Ctrl + R, replacing the inherited shell-restart key.
 - The grid-widget toggle disappears, freeing Super + Ctrl + W for Appearance.
-- Music takes the inherited VM chord; VM access moves to Super + Shift + V.
+- Music takes the inherited VM chord; VM access now uses Super + Ctrl + V.
 - No retained aliases should continue to trigger old/displaced actions. Inspect
   profile overrides, generated keys.tsv, key-reference descriptions, and defaults
   as one migration. Never apply the table only to Lua fallback bindings.

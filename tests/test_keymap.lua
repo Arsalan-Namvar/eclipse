@@ -31,7 +31,7 @@ file:write("Shell · Open the notes\tSUPER + S\nShell · Open the capture surfac
 file:close()
 local effective = keymap.load(path)
 os.remove(path)
-assert(effective["Shell · Open the notes"] == "SUPER + SHIFT + N")
+assert(effective["Shell · Open the notes"] == "SUPER + CTRL + N")
 assert(effective["Shell · Open the capture surface"] == "SUPER + CTRL + C")
 assert(effective["Workspaces · Toggle the scratchpad"] == "SUPER + S")
 assert(effective["Workspaces · Move the window to the scratchpad"] == "SUPER + SHIFT + S")
@@ -63,12 +63,14 @@ local explicit = keymap.migrate({ ["Shell · Open the notes"] = "SUPER + ALT + l
     ["Screens · Focus the screen left"] = "SUPER + ALT + left" }, keymap.version)
 assert(explicit["Screens · Focus the screen left"] == "SUPER + ALT + left", "explicit saved assignments must not be silently discarded")
 
-local optional = { "Shell · Open the media panel", "Shell · Open Wi-Fi",
-    "Shell · Open Bluetooth", "Shell · Open sound", "Shell · Dismiss the notification" }
-for _, description in ipairs(optional) do
-    assert(plain[description] == "", "new quick access must not claim a key")
-    local saved = keymap.migrate({ [description] = "SUPER + ALT + F10" }, keymap.version)
-    assert(saved[description] == "SUPER + ALT + F10", "optional shortcut customization must survive")
-end
+local v2 = keymap.migrate({ ["Shell · Open settings"] = "SUPER + CTRL + S",
+    ["Shell · Open the clipboard history"] = "SUPER + CTRL + V",
+    ["Shell · Open Wi-Fi"] = "" }, 2)
+assert(v2["Shell · Open settings"] == "SUPER + CTRL + S", "v2 Settings customization is not a legacy default")
+assert(v2["Shell · Open the development servers"] == "", "saved Settings takes precedence over Servers")
+assert(v2["Shell · Open the clipboard history"] == "SUPER + CTRL + V", "explicit history shortcut must survive")
+assert(v2["Shell · Open the virtual machines"] == "", "saved clipboard history takes precedence over VMs")
+assert(v2["Shell · Open Wi-Fi"] == "", "explicitly unbound Wi-Fi must stay unbound")
+assert(plain["Shell · Open Wi-Fi"] == "SUPER + CTRL + I", "Wi-Fi is bound for a fresh profile")
 
 print("Keyboard migration: legacy cutover, custom precedence, retirement, version and first-boot TSV passed")

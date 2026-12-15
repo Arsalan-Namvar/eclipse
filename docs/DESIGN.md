@@ -573,8 +573,7 @@ Application choices and the initial shortcut grammar/map are confirmed below.
 with Sine installed and enabled. The initial shortcut grammar and first group
 are accepted as the starting point, to be refined through hands-on testing.
 
-Current repository defaults, inspected in
-`home/.config/hypr/modules/programs.lua` and `modules/keybinds.lua`:
+Inherited defaults at the start of the review, before the Eclipse keymap:
 
 | Action | Fallback shortcut | Program |
 | --- | --- | --- |
@@ -697,8 +696,9 @@ agreed; continue reviewing it before applying a full-map migration.
 - Finer behaviors still marked for review are not implicitly approved by this
   initial mapping decision.
 
-**Status:** requirements documented; no application, installer, or shortcut
-implementation changes made. No runtime check performed on the test laptop.
+**Current defaults:** The owner's active desktop shortcuts supersede the initial
+bindings above where they differ. See [the v3 map](KEYBINDINGS.md); explicit
+profile bindings and unbindings take precedence over the new defaults.
 
 ### SH-01: island interaction model
 
@@ -1818,7 +1818,7 @@ terminal windows. This is source inspection, not a runtime test of Eclipse.
 | Copy | Super + C |
 | Paste | Super + V |
 | Cut where applicable | Super + X |
-| Clipboard history | Super + Ctrl + V |
+| Clipboard history | Super + Alt + V |
 | Session menu | Super + Escape |
 
 This familiar clipboard family is an accepted exception to the general
@@ -1833,7 +1833,7 @@ Super + X for the session menu; do not retain those old actions on those keys.
   do not promise identical semantics without testing the focused program.
 - Design terminal cut behavior explicitly so Super + X does not accidentally
   trigger unrelated shell editing. Do not confuse shell Ctrl + C with copy.
-- Super + Ctrl + V opens existing island history; selecting an entry retains
+- Super + Alt + V opens existing island history; selecting an entry retains
   its established behavior. Do not add unrequested automatic paste behavior.
 - Super + Escape opens/closes the session menu; verify normal dismissal without
   executing a power action. Preserve confirmation behavior for destructive
