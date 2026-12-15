@@ -2755,7 +2755,8 @@ The session menu adds Tab/Shift+Tab navigation and digits 1–5 for Lock, Suspen
 Log out, Restart and Shut down. Destructive actions still require a second
 activation within three seconds. Switching selection clears the previous
 confirmation, including pointer movement; holding a number cannot confirm it.
-Each panel shows a shortcut hint. No daily-use installation changes.
+Wi-Fi, Bluetooth and Sound show shortcut hints. The session menu shows only
+the action tiles, without a shortcut hint. No daily-use installation changes.
 
 ## Control-centre readouts and tile click targets — 2026-12-10
 

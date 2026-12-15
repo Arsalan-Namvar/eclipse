@@ -88,7 +88,6 @@ QtObject {
             "omp|Choose a session": "Elige una sesión",
             "On · %1 devices connected": "Activado · %1 dispositivos conectados",
             "%1 connected": "%1 conectados",
-            "Tab / Shift+Tab · move     1–5 · select     Enter · confirm": "Tab / Mayús+Tab · mover     1–5 · seleccionar     Intro · confirmar",
             "Oh My Pi sessions and status": "Sesiones y estado de Oh My Pi",
             "VPN": "VPN",
             "Material": "Material",

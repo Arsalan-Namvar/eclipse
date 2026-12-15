@@ -79,97 +79,84 @@ FocusScope {
         root.activate(SessionService.actions[root.selected])
     }
 
-    ColumnLayout {
+    // The confirmation is shown on the tile itself: red, reading
+    // "Confirm".
+    RowLayout {
         anchors.fill: parent
-        spacing: 18
+        spacing: 12
 
-        Text {
-            text: Tr.t("Tab / Shift+Tab · move     1–5 · select     Enter · confirm")
-            color: Theme.textMuted
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeSmall
-        }
+        Repeater {
+            model: SessionService.actions
 
-        // The confirmation is shown on the tile itself: red, reading
-        // "Confirm".
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            spacing: 12
+            Rectangle {
+                id: tile
 
-            Repeater {
-                model: SessionService.actions
+                required property var modelData
+                required property int index
 
-                Rectangle {
-                    id: tile
+                readonly property bool isSelected: root.selected === tile.index
+                readonly property bool isArmed: root.armed === tile.modelData.id
 
-                    required property var modelData
-                    required property int index
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                radius: Theme.radiusLarge
 
-                    readonly property bool isSelected: root.selected === tile.index
-                    readonly property bool isArmed: root.armed === tile.modelData.id
+                // Armed is red, selected is the accent. Only the selected
+                // tile can be armed, so they never conflict.
+                color: {
+                    if (tile.isArmed)
+                        return Theme.red
+                    return tile.isSelected ? Theme.surfaceHoverIn(QsWindow.window) : Theme.surfaceIn(QsWindow.window)
+                }
+                border.color: {
+                    if (tile.isArmed)
+                        return Theme.red
+                    return tile.isSelected ? Theme.accent : Theme.borderIn(QsWindow.window)
+                }
+                border.width: tile.isSelected || tile.isArmed ? 2 : 1
 
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    radius: Theme.radiusLarge
+                Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+                Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
 
-                    // Armed is red, selected is the accent. Only the selected
-                    // tile can be armed, so they never conflict.
-                    color: {
-                        if (tile.isArmed)
-                            return Theme.red
-                        return tile.isSelected ? Theme.surfaceHoverIn(QsWindow.window) : Theme.surfaceIn(QsWindow.window)
-                    }
-                    border.color: {
-                        if (tile.isArmed)
-                            return Theme.red
-                        return tile.isSelected ? Theme.accent : Theme.borderIn(QsWindow.window)
-                    }
-                    border.width: tile.isSelected || tile.isArmed ? 2 : 1
+                Column {
+                    anchors.centerIn: parent
+                    spacing: 10
 
-                    Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-                    Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
-
-                    Column {
-                        anchors.centerIn: parent
-                        spacing: 10
-
-                        Text {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            text: tile.modelData.icon
-                            font.family: Theme.fontMono
-                            font.pixelSize: 30
-                            color: {
-                                if (tile.isArmed)
-                                    return Theme.accentText
-                                return tile.isSelected ? Theme.accent : Theme.text
-                            }
-
-                            Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: tile.modelData.icon
+                        font.family: Theme.fontMono
+                        font.pixelSize: 30
+                        color: {
+                            if (tile.isArmed)
+                                return Theme.accentText
+                            return tile.isSelected ? Theme.accent : Theme.text
                         }
 
-                        Text {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            text: Tr.t(tile.isArmed ? "Confirm" : tile.modelData.label)
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeSmall
-                            font.weight: tile.isSelected ? Font.DemiBold : Font.Normal
-                            color: tile.isArmed ? Theme.accentText : Theme.textMuted
-
-                            Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-                        }
+                        Behavior on color { ColorAnimation { duration: Theme.durationFast } }
                     }
 
-                    // The pointer drives the same selection as the arrows.
-                    MouseArea {
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onPositionChanged: root.selected = tile.index
-                        onClicked: {
-                            root.selected = tile.index
-                            root.activate(tile.modelData)
-                        }
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: Tr.t(tile.isArmed ? "Confirm" : tile.modelData.label)
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeSmall
+                        font.weight: tile.isSelected ? Font.DemiBold : Font.Normal
+                        color: tile.isArmed ? Theme.accentText : Theme.textMuted
+
+                        Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+                    }
+                }
+
+                // The pointer drives the same selection as the arrows.
+                MouseArea {
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onPositionChanged: root.selected = tile.index
+                    onClicked: {
+                        root.selected = tile.index
+                        root.activate(tile.modelData)
                     }
                 }
             }

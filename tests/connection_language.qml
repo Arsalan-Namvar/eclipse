@@ -75,7 +75,7 @@ ShellRoot {
             expectText(edgeNote, "Sin título")
             expectText(userNote, "Start")
             expectText(userNote, "User text")
-            expectText(sessionPanel, "Tab / Mayús+Tab · mover     1–5 · seleccionar     Intro · confirmar")
+            expectText(sessionPanel, "Bloquear")
             compare(captureResult, "12 caracteres copiados")
             compare(CaptureService.said({to: "file", path: "/tmp/Start.png"}), "Start.png")
             compare(OmpService.count(null), "No disponible")
