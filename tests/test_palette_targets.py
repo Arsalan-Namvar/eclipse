@@ -208,7 +208,7 @@ elif action in ("push-terminal-palette", "push-app-settings"):
 
 
 class SetupPaletteTargets(unittest.TestCase):
-    def test_strata_skip_and_failure_are_retried_and_success_alone_is_stamped(self):
+    def test_strata_portal_still_works_with_palette_disabled(self):
         source = (ROOT / "setup").read_text()
         # Source only function definitions, never setup's deployment dispatcher.
         functions = source[source.index("refuse() {"):source.index("# Register the deployed package")]
@@ -231,25 +231,29 @@ REPO=$FIXTURE
 STATE=$XDG_STATE_HOME/impasto
 APPLIED=$STATE/applied
 THEME_MANAGER=$FIXTURE/manager.py
+APP_STATE=$XDG_STATE_HOME/quickshell
 DRY=0
 SOFT=strata
 section() { :; }
 say() { :; }
 act() { "$@"; }
+optional_off() { return 0; }
+strata_portal_ready() { [[ $PORTAL_READY == 1 ]]; }
 ''' + functions + '''
-if ! applied strata; then soft strata verb_strata; fi
+verb_strata
 '''
             calls = base / "calls"
             env = dict(os.environ, HOME=temp, XDG_STATE_HOME=str(base / "state"),
                        FIXTURE=temp, CALLS=str(calls), PATH=str(binary) + os.pathsep + os.environ["PATH"])
             stamp = base / "state/impasto/applied/strata"
-            for status in (3, 1, 0):
-                result = subprocess.run(["bash", "-c", harness], env=dict(env, WRITER_STATUS=str(status)),
-                                        capture_output=True, text=True, timeout=5)
-                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                self.assertEqual(stamp.exists(), status == 0)
-            self.assertEqual(calls.read_text().splitlines().count("prepare-strata"), 3)
-            self.assertEqual(sum("--install-portal" in line for line in calls.read_text().splitlines()), 1)
+            for writer, ready, success in ((1, 1, False), (3, 0, False), (3, 1, True)):
+                with self.subTest(writer=writer, ready=ready):
+                    result = subprocess.run(["bash", "-c", harness],
+                                            env=dict(env, WRITER_STATUS=str(writer), PORTAL_READY=str(ready)),
+                                            capture_output=True, text=True, timeout=5)
+                    self.assertEqual(result.returncode == 0, success, result.stdout + result.stderr)
+                    self.assertEqual(stamp.exists(), success)
+            self.assertEqual(sum("--install-portal" in line for line in calls.read_text().splitlines()), 2)
 
     def test_spotify_skip_never_patches_or_stamps(self):
         source = (ROOT / "setup").read_text()

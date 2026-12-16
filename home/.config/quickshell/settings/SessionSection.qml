@@ -156,7 +156,7 @@ SettingsSection {
                             if (AccountService.avatar === "")
                                 return Tr.t("Click it, or drop an image here")
                             if (SettingsService.userAvatar !== "" || !AccountService.shared)
-                                return Tr.t("The lock screen only, until ./setup system")
+                                return Tr.t("The lock screen only; run eclipse repair to restore login screen support")
                             return Tr.t("On the lock and login screens")
                         }
                         alarm: AccountService.failedKind === "picture"

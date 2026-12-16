@@ -26,9 +26,9 @@ Singleton {
 
     // An infrared camera, which is all howdy can use.
     property bool camera: false
-    // howdy itself, from `./setup face`.
+    // howdy itself, installed by the explicit face setup action.
     property bool installed: false
-    // The helper, its policy and the lock's PAM service, from `./setup system`.
+    // The helper, its policy and the lock's PAM service, installed by system setup.
     property bool wired: false
     // The checks have come back.
     property bool known: false
@@ -70,12 +70,16 @@ Singleton {
     }
 
     function install(verb: string): void {
-        if (VersionService.repo === "" || root.installer.running)
+        if (root.installer.running)
             return
+        const selectSetup = "if [ -x /usr/share/eclipse/setup ]; then "
+                          + "set -- /usr/share/eclipse/setup \"$2\"; "
+                          + "elif [ -n \"$1\" ]; then set -- \"$1/setup\" \"$2\"; "
+                          + "else set -- /usr/share/eclipse/setup \"$2\"; fi; "
         root.installer.command = ["kitty", "--class", "impasto-update",
-                                  "--title", `impasto ${verb}`,
-                                  "sh", "-c", PackagesService.holdScript, "sh",
-                                  `${VersionService.repo}/setup`, verb]
+                                  "--title", `Eclipse ${verb}`,
+                                  "sh", "-c", selectSetup + PackagesService.holdScript, "sh",
+                                  VersionService.repo, verb]
         root.installer.running = true
     }
 

@@ -139,7 +139,7 @@ def install_sine(profile, program):
     print("Sine 2.3.3 + bootloader 0.1.4 installed into the selected Zen profile.")
     print("Backup:", backup)
     print("Open Zen about:support > Clear Startup Cache, fully restart, then confirm Sine in Settings.")
-    print("Browser package updates can replace bootloader program files; rerun setup sine if Sine disappears.")
+    print("Browser package updates can replace bootloader program files; choose Zen browser and Sine in eclipse repair if Sine disappears.")
 
 
 def main():

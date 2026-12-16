@@ -1,4 +1,4 @@
-"""Exercise capture routing through the actual impasto command."""
+"""Exercise capture routing through the actual Eclipse command."""
 import json
 import os
 import shutil
@@ -9,7 +9,7 @@ import unittest
 import sys
 
 ROOT = Path(__file__).parents[1]
-CLI = ROOT / "home/.local/bin/impasto"
+CLI = ROOT / "bin/eclipse"
 HELPER = '''#!/usr/bin/env python3
 import json
 import sys

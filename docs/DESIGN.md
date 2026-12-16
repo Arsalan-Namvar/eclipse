@@ -1580,6 +1580,71 @@ Impasto changes deliberately in development, reviewing conflicts with accepted
 removals and customizations; never automatically deploy upstream changes as
 though they were an Eclipse release.
 
+**Packaged installation:** clone the Eclipse fork, enter the checkout, run
+`makepkg -si`, then run `eclipse install`. Package installation provides the
+public CLI and its payload; it does not configure anyone's desktop. The clone
+is not needed after packaging. `eclipse install` prepares the invoking user's
+Eclipse desktop and handles Arch and AUR dependencies. Rebrand the public CLI,
+help, completions, and installer as Eclipse; retain upstream attribution and
+private identifiers that protect continuity with deployed state and backups.
+`eclipse update` and Settings updates build and install a package from the
+Eclipse fork and apply its tracked desktop changes without relying on or
+changing a development checkout.
+
+**Reboot and first-login setup:** after successful installation, offer Reboot
+now or Later, defaulting to Later; never reboot unattended. Tell the user to
+select Hyprland next. Preserve an enabled login manager unless the user
+explicitly chooses to switch. Offer SDDM when no login manager is enabled;
+if declined, explain how to start Hyprland from the console.
+
+In the installing user's Hyprland session, open one Eclipse-branded Kitty
+wizard. Finish Strata folder and file-picker setup, Sine, and other work that
+needs a live session, generated palette, or application profile there rather
+than before reboot. Guide Zen profile creation/selection and closing Zen;
+remember completed steps and let the user resume with `eclipse first-login`.
+Required steps can be deferred without blocking desktop use but remain pending
+and reopen the wizard next login. Skipped optional integrations such as Spotify
+theming or face enrollment do not reopen it on their own. Telegram theme import
+remains an explicit in-app action. No separate sync or app repair commands are
+needed to finish a normal install; name failures and allow retries in the wizard.
+
+**Package failures and repair:** a failed AUR app download, build, or install
+(including Strata or Zen) offers Cancel, Skip, or Retry. Retry only the failed
+package. Cancel stops without a reboot prompt, leaves already-installed
+packages in place, and lets the user rerun `eclipse install`. Without an
+interactive terminal, fail rather than silently skipping. Core desktop
+prerequisites such as Hyprland and Quickshell are not skippable.
+
+An explicit skip lets installation finish. Summarize the feature unavailable
+and point to `eclipse repair`. Preserve the skip across updates and do not reopen
+first-login setup solely for a skipped package. Repair is the public interactive
+entry point instead of app-specific repair commands: list skipped, failed, and
+pending features first, keep completed integrations selectable, and handle both
+the missing package and its integration. Outside Hyprland, queue any remaining
+session-dependent work for first-login setup and report it as pending.
+
+**Existing desktops:** preserve settings, Zen profiles, backups, and locally
+edited files. Mark an existing integration complete without reapplying it when
+its working state can be verified; otherwise offer setup without overwriting
+user data. Retire the old managed `impasto` command without deleting a locally
+modified copy.
+
+**Update and repair safeguards:** build updates from the Eclipse fork's `main`.
+Use existing backup and conflict rules and report conflicts. Report package
+installation separately from desktop deployment; retry failed deployment
+without rebuilding the same version. Routine updates do not repeat completed
+first-login setup or prompt for reboot. Before repair, explain what is missing,
+what will change, and whether Hyprland or administrator access is needed. Let
+the user back out; switching the login manager and enrolling face unlock each
+require explicit confirmation.
+
+**Stage boundaries:** offer Plymouth setup explicitly before reboot because it
+changes boot files. Run Hyprland plugin builds in the one first-login wizard.
+If a required step fails, allow a retry or continue with other steps and leave
+it pending for the next login. Spotify theming must not loosen application-file
+permissions; leave the application usable without theming. Camera effects and
+face enrollment are explicit choices.
+
 #### Acceptance criteria
 
 - Adapt manifests, setup steps, references, and documentation to the agreed
@@ -1592,7 +1657,10 @@ though they were an Eclipse release.
   accurately. No unreviewed upstream imports or deployment on this workstation.
 - Explain the concrete commands and recovery steps before test-laptop rollout.
 
-**Status:** strategy accepted; implementation and deployment verification pending.
+**Status:** implemented. Isolated package deployment, repeat deployment, legacy
+CLI migration, repair and update retry were checked on the test laptop. The
+first-login wizard and Settings update states rendered in the laptop session.
+Full install through reboot and end-to-end app setup remain unverified.
 
 ### SH-11: remaining optional data modules
 

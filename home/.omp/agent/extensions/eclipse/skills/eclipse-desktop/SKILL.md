@@ -45,12 +45,12 @@ arcade and pets were removed; do not recommend enabling their old settings.
 
 # Supported inspection and actions
 
-Read `impasto --help` first on the installed version. Read-only examples:
+Read `eclipse --help` first on the installed version. Read-only examples:
 
 ```bash
-impasto status
-impasto panels
-impasto theme list
+eclipse status
+eclipse panels
+eclipse theme list
 hyprctl version
 hyprctl monitors -j
 hyprctl clients -j
@@ -64,10 +64,10 @@ Quickshell IPC (`qs ipc call`), not an HTTP endpoint. Do not request `nmcli
 --show-secrets`, environment dumps, credential files or private account content.
 Notes/tasks/notifications can be personal: inspect only when relevant and authorized.
 
-With authorization, existing shell actions include `impasto open <panel>`,
-`impasto theme set <id>`, `impasto wallpaper set <path>`, `impasto reload`,
-`impasto volume set <percent>`, `impasto brightness set <percent>`, and capture
-commands listed by `impasto --help`. Quote paths; do not guess panel/theme IDs:
+With authorization, existing shell actions include `eclipse open <panel>`,
+`eclipse theme set <id>`, `eclipse wallpaper set <path>`, `eclipse reload`,
+`eclipse volume set <percent>`, `eclipse brightness set <percent>`, and capture
+commands listed by `eclipse --help`. Quote paths; do not guess panel/theme IDs:
 list them first. Capture may expose private screen content and reload can
 interrupt UI: explain that before acting. Never log out/reboot/reset to diagnose
 an ordinary appearance issue without an explicit need and permission.

@@ -30,7 +30,7 @@ The integrated GitHub navigator was removed after target testing failed its resp
 
 Application configuration selects Strata and its supported chooser integration, Kitty, Zen with explicit Sine setup, Neovim/LazyVim, Telegram native theme export/import, Spotify/Spicetify, and Bash with ble.sh and Starship. Browser/profile modifications and Telegram theme application have explicit setup/application steps rather than an assumption that copying files completes them.
 
-Strata is the sole selected file manager and follows palette changes live through its native **Eclipse** custom theme. Close Strata before the one-time `./setup strata` selection (this command also configures file-manager/portal integration), or select Eclipse in Strata's theme settings after a palette push. To select only the generated theme without changing associations, close Strata and run `python3 ~/.config/quickshell/scripts/theme_manager.py prepare-strata`. Dolphin and its experimental styling were removed by owner decision.
+Strata is the selected file manager and follows palette changes through its native **Eclipse** theme. First-login setup configures it as the file manager and file picker. Close Strata windows and file dialogs before retrying this step in `eclipse repair`.
 
 Both preset and wallpaper-derived palettes, retained materials, fonts, animations, game mode, animated wallpapers, input controls, idle/night light, lock/SDDM, optional face unlock, and Plymouth remain in scope. Original geometric Eclipse SVG identity assets replace the visible Settings/greeter wordmark; Plymouth uses the celestial-seal direction. Final scene artwork is not approved.
 
@@ -40,55 +40,34 @@ Media-accuracy exceptions keep imv, mpv, screenshot editing, fullscreen and clie
 
 Workspace and scratchpad animations have their own selector in **Settings → Bar → Workspaces**, independent of window animation presets. Normal sliding workspaces move horizontally; the scratchpad rises from the bottom and returns downward using the selected workspace speed/curve. Game mode temporarily disables both without changing their saved choices.
 
-## Checkout and deployment
+## Install on Arch Linux
+
+With Git and `base-devel` already installed, run as your desktop user, not root:
 
 ```bash
-git clone https://github.com/Arsalan-Namvar/eclipse.git ~/Projects/eclipse
-cd ~/Projects/eclipse
-./setup help
+git clone https://github.com/Arsalan-Namvar/eclipse.git
+cd eclipse
+makepkg -si
+eclipse install
 ```
 
-This checkout is not a verified laptop installation. Read the [design and safety record](docs/DESIGN.md) before deploying. `./setup install` changes packages, user configuration, system files, plugins, and extras; it is not a preview. `--skip-system` still permits user configuration changes. Do not install or sync onto a development workstation as a substitute for an agreed target deployment.
+`makepkg -si` installs the CLI and its payload; it does not configure your desktop. `eclipse install` installs dependencies and applies tracked user/system files, asking for administrator access where needed. A failing AUR app offers **Cancel**, **Skip**, or **Retry**. Skipped apps are listed at the end and can be restored using `eclipse repair`. Cancel leaves completed package installs in place; rerun `eclipse install` to resume.
 
-The implemented setup verbs are:
+The installer offers to reboot after deployment. Select **Hyprland** at the next login. A single first-login wizard sets up Strata, the Hyprland plugins, and Sine. For Sine, open Zen to `about:support`, copy the intended profile directory, then quit Zen before continuing. Deferred required steps reopen at the next login or can be resumed now with `eclipse first-login`. Optional integrations can be skipped. Telegram theme import is done in Telegram.
 
-| Verb | Purpose |
-| --- | --- |
-| `install`, `update` | Install the selected scope; update first pulls the repository |
-| `packages` | Install the package manifests |
-| `sync`, `system` | Copy user configuration or privileged system configuration |
-| `login` | Explicit next-boot Ly/other-manager → SDDM cutover; `--restore` restores saved enablement without stopping the current session |
-| `omp` | Install the verified Eclipse-supported OMP binary if absent; preserve an existing installation and register the deployed Eclipse package/skills |
-| `plugins` | Build/enable the configured Hyprland plugins |
-| `defaults`, `cursors` | Apply application associations/GTK defaults or build the cursor |
-| `strata`, `sine`, `telegram` | Configure Strata/chooser, install Sine into a selected Zen profile, or generate a native Telegram theme for explicit import |
-| `spotify`, `face`, `camera`, `splash` | Configure the corresponding optional integrations; prerequisites and privileges apply |
-| `files` | List/manage tracked user-file edits with `list`, `restore`, `reset`, or `keep` |
-| `uninstall` | Remove unchanged installed files and restore backed-up originals where supported |
-| `check`, `help` | Run syntax checks or display current commands/options |
-
-Use `./setup help` for current flags and prerequisites. Deployment copies files rather than symlinking them and tracks edits/backups; this does not make deployment risk-free or imply every external application can be rolled back automatically.
-
-Run `./setup plugins` from a terminal inside the target Hyprland session, not as
-root. Eclipse downloads only the installed/running Hyprland commit and shallow
-pinned submodules, showing Git transfer progress. Sources are reused under
-`~/.cache/eclipse/hyprland-sources/`; hyprpm still owns header validation, plugin
-compatibility pins, compilation and loading. A package/session revision mismatch
-requires logging out/in first. Failed downloads stop with the Git error; rerun
-the same command after resolving connectivity. Git does not resume partial pack
-transfers, but completed source/submodule objects are reused. No global Git
-configuration or alternate download mirror is installed. This reduces transfer
-size; it cannot guarantee GitHub throughput. Confirm success with
-`hyprctl plugin list`—both dynamic-cursors and hyprglass must be loaded.
+- **Repair:** run `eclipse repair`, pick the affected feature, and review the proposed action. Start it inside Hyprland if the feature needs the desktop session. To undo a login-manager switch, run `eclipse repair --restore` and choose **SDDM login manager**.
+- **Update:** use `eclipse update` or **Settings → System**. Updates build from Eclipse's official `main` and apply the new package without touching the original clone. Edits to tracked files are preserved; review `.new` files for conflicts. Explicit app skips persist.
+- **Desktop CLI:** run `eclipse help` for shell commands such as `eclipse status` and `eclipse open appearance`.
+- **Development:** run `./setup check` in the checkout. See the [design and safety record](docs/DESIGN.md) before deploying to a test target.
 
 OMP desktop launch (`Super + Shift + A` or the island) opens Kitty in `~/Work`.
 For a project launch, run `bash ~/.config/quickshell/scripts/omp-launch.sh`
 from that project; invoking this launcher from home also selects `~/Work`.
 Plain `omp` keeps OMP's own working-directory behavior, not the Eclipse launcher's.
 The launcher resolves the setup-installed `~/.local/bin/omp` even when the
-graphical session's PATH omits that directory. `setup sync` registers the deployed
-Eclipse package when OMP is present; `setup omp` also registers it after checking
-the executable. Registration uses upstream's local `omp plugin link` API, so plain
+graphical session's PATH omits that directory. Eclipse registers the deployed
+OMP extension during installation and exposes registration in `eclipse repair`.
+Registration uses upstream's local `omp plugin link` API, so plain
 `omp` discovers `eclipse-desktop` and `eclipse-development` skills without extra
 flags. Existing package enablement is preserved; a different same-named plugin
 is not replaced. Restart OMP to refresh startup discovery. Provider login remains
