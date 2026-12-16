@@ -1,24 +1,22 @@
 #!/usr/bin/env python3
 # ╭──────────────────────────────────────────────────────────────────────────╮
 # │                                                                          │
-# │   I M P A S T O                                                          │
+# │   E C L I P S E                                                          │
 # │   the shell from a terminal, a script or an assistant                    │
 # │                                                                          │
 # │   github.com/andreumassanet/impasto                                      │
 # │                                                                          │
 # ╰──────────────────────────────────────────────────────────────────────────╯
 
-"""Drive the impasto shell: timers, notes, tasks, panels, machines and more.
+"""Manage Eclipse and drive its shell: timers, notes, tasks, panels and more.
 
-Every command answers with one line of JSON, `{"ok": true, ...}` or
-`{"error": "..."}`, indented when a person is reading it in a terminal, and
-exits 1 on an error, so a script or an assistant can read what happened and
-go on. The commands are calls to the running shell over Quickshell's IPC
-(`qs ipc call <target> <verb> <args>`); this only spells them out.
+Desktop commands talk to Quickshell over IPC and return JSON. Lifecycle
+commands pass control to the packaged setup script.
 """
 
 import json
 import os
+from pathlib import Path
 import shutil
 import subprocess
 import sys
@@ -57,13 +55,13 @@ COMMANDS = {
         "remove": ("task", "remove", ["key"], [], "delete it"),
     },
     "open": {
-        "": ("panel", "open", ["panel"], [], "open a panel of the island (impasto panels lists them)"),
+        "": ("panel", "open", ["panel"], [], "open a panel of the island (eclipse panels lists them)"),
     },
     "close": {
         "": ("panel", "close", [], [], "close the island"),
     },
     "panels": {
-        "": ("panel", "list", [], [], "the panels impasto open can open"),
+        "": ("panel", "list", [], [], "the panels eclipse open can open"),
     },
     "vm": {
         "list": ("machine", "list", [], [], "the virtual machines, and which run"),
@@ -126,13 +124,23 @@ COMMANDS = {
     },
 }
 
+PACKAGE_DATA = Path("/usr/share/eclipse")
+SETUP = PACKAGE_DATA / "setup"
+LIFECYCLE = {
+    "install": "configure this user’s desktop from the installed package",
+    "update": "install the latest Eclipse package and apply its configuration",
+    "first-login": "finish setup inside the graphical session",
+    "repair": "retry desktop setup and integrations",
+    "uninstall": "remove installed configuration and restore what it replaced",
+}
+
 # Answered here, some without the shell at all.
 LOCAL = {
     "capture screen": "a shot of the focused screen to a file; prints its path",
     "capture text": "the text on the focused screen, read with tesseract",
     "capture region|window": "the capture surface, to pick one by hand",
     "watch [--interval s]": "a line of JSON for each change: a timer ending, a track, a machine…",
-    "version": "impasto's version, as ./setup last installed it",
+    "version": "the installed Eclipse package version and build revision",
 }
 
 STATES = ["todo", "doing", "done"]
@@ -140,23 +148,23 @@ SWITCH = ["on", "off", "toggle"]
 
 EXAMPLES = """\
 examples:
-  impasto timer start 25m Pomodoro
-  impasto note add "Buy bread" --tint green
-  impasto task add "Review the pull request" --due tomorrow
-  impasto task list --state todo
-  impasto task done task-muvd69it   (keys come from task list)
-  impasto open machines
-  impasto vm start fedora-43-Workstation
-  impasto layout scrolling
-  impasto say "Build finished"
-  impasto capture screen
-  impasto watch
-  impasto status"""
+  eclipse timer start 25m Pomodoro
+  eclipse note add "Buy bread" --tint green
+  eclipse task add "Review the pull request" --due tomorrow
+  eclipse task list --state todo
+  eclipse task done task-muvd69it   (keys come from task list)
+  eclipse open machines
+  eclipse vm start fedora-43-Workstation
+  eclipse layout scrolling
+  eclipse say "Build finished"
+  eclipse capture screen
+  eclipse watch
+  eclipse status"""
 
 
 def usage(noun=None):
     nouns = [noun] if noun in COMMANDS else list(COMMANDS)
-    lines = ["usage: impasto <command> [arguments] [--flags]", ""]
+    lines = ["usage: eclipse <command> [arguments] [--flags]", ""]
     for name in nouns:
         for verb, (_, _, positionals, flags, text) in COMMANDS[name].items():
             words = " ".join([name] + ([verb] if verb else [])
@@ -166,8 +174,10 @@ def usage(noun=None):
             lines.append(f"  {words:<46} {text}")
     if noun not in COMMANDS:
         lines += [f"  {name:<46} {text}" for name, text in LOCAL.items()]
-        lines += ["", "Every answer is one line of JSON, {\"ok\": true, ...} or {\"error\": \"...\"};",
-                  "an error exits 1. Keys of notes and tasks come from their list.", "", EXAMPLES]
+        lines += [f"  {name + ' [options]':<46} {text}" for name, text in LIFECYCLE.items()]
+        lines += ["", "Desktop commands return JSON; an error exits 1.",
+                  "Lifecycle commands use setup's terminal interface; see eclipse install --help.",
+                  "Keys of notes and tasks come from their list.", "", EXAMPLES]
     return "\n".join(lines)
 
 
@@ -182,12 +192,12 @@ def parse(arguments):
     noun = arguments[0]
     verbs = COMMANDS.get(noun)
     if verbs is None:
-        answer({"error": f"no command {noun!r}; impasto help lists them"}, True)
+        answer({"error": f"no command {noun!r}; eclipse help lists them"}, True)
     rest = arguments[1:]
     if rest and rest[0] in verbs and rest[0] != "":
         verb, rest = rest[0], rest[1:]
     elif rest and "set" in verbs and not verbs.get("", (0, 0, ["x"]))[2]:
-        # A value after a noun that only reads sets it: `impasto volume 40`.
+        # A value after a noun that only reads sets it: `eclipse volume 40`.
         verb = "set"
     elif "" in verbs:
         verb = ""
@@ -250,7 +260,7 @@ def call(target, function, values=()):
         return {"ok": True}
     # qs reports a missing target, function or argument on stdout, and exits 0.
     if text.endswith("not found.") and not text.startswith("{"):
-        return {"error": f"{text} The shell may be older than this command; impasto reload"}
+        return {"error": f"{text} The shell may be older than this command; eclipse reload"}
     if text.startswith(("Too few arguments", "Too many arguments")):
         return {"error": text.splitlines()[0]}
     try:
@@ -263,14 +273,12 @@ def call(target, function, values=()):
 
 
 def version():
-    state = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
     try:
-        with open(os.path.join(state, "impasto", "version"), encoding="utf-8") as source:
-            lines = source.read().split("\n")
+        version = (PACKAGE_DATA / "version").read_text(encoding="utf-8").strip()
+        revision = (PACKAGE_DATA / "revision").read_text(encoding="utf-8").strip()
     except OSError:
-        answer({"error": "no version: impasto was not installed with ./setup"}, True)
-    answer({"ok": True, "version": lines[0].strip(),
-            "branch": (lines[1] if len(lines) > 1 else "").strip()})
+        answer({"error": "no version: Eclipse package metadata is missing"}, True)
+    answer({"ok": True, "version": version, "branch": "", "revision": revision})
 
 
 def capture_script():
@@ -409,13 +417,20 @@ def complete(words):
 
     choices = []
     if not words:
-        choices = list(COMMANDS) + ["capture", "watch", "version", "help"]
+        choices = [*COMMANDS, *LIFECYCLE, "capture", "watch", "version", "help"]
     elif words[0] == "capture" and len(words) == 1:
         choices = ["screen", "text", "region", "window"]
     elif words[0] == "watch":
         choices = ["--interval"]
+    elif words[0] in LIFECYCLE:
+        choices = ["--help", "--dry-run"]
+        if words[0] == "first-login":
+            choices.append("--auto")
+        elif words[0] in ("install", "update", "repair"):
+            choices += ["--skip-packages", "--skip-system", "--skip-plugins",
+                        "--skip-extras", "--aur-helper", "--noconfirm"]
     elif words[0] == "help" and len(words) == 1:
-        choices = list(COMMANDS)
+        choices = [*COMMANDS, *LIFECYCLE]
     elif words[0] in COMMANDS:
         noun, verbs = words[0], COMMANDS[words[0]]
         rest = words[1:]
@@ -451,6 +466,13 @@ def complete(words):
 
 def main():
     arguments = sys.argv[1:]
+    if len(arguments) == 2 and arguments[0] == "help" and arguments[1] in LIFECYCLE:
+        arguments = [arguments[1], "--help"]
+    if arguments and arguments[0] in LIFECYCLE:
+        try:
+            os.execv(SETUP, [str(SETUP), *arguments])
+        except OSError as error:
+            sys.exit(f"eclipse: cannot run packaged setup: {error.strerror}")
     if not arguments or arguments[0] in ("help", "-h", "--help"):
         print(usage(arguments[1] if len(arguments) > 1 else None))
         return

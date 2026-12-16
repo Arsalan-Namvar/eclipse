@@ -13,11 +13,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Two halves of one figure. What `setup sync` recorded — the version, the
-// branch, and the checkout the copy came from — and what `version.py` finds
-// that checkout's remote has since. Nothing is pulled from here: the update
-// runs in a terminal, because it asks for a password and ends by reloading
-// this shell.
+// The applied desktop version and what its update source has waiting.
+// Real updates run in a terminal and can reload this shell.
 Singleton {
     id: root
 
@@ -36,7 +33,6 @@ Singleton {
         printErrors: false
         watchChanges: true
         onFileChanged: reload()
-        onLoaded: root.checkStale()
     }
 
     readonly property var lines: (root.file.loaded ? root.file.text() : "").trim().split("\n")
@@ -45,6 +41,42 @@ Singleton {
     readonly property string repo: (root.lines[2] ?? "").trim()
     // The tree that sync copied, edits included.
     readonly property string tree: (root.lines[3] ?? "").trim()
+
+    // Resolve package presence before using a legacy checkout recorded in
+    // state, so migrating a source install never fetches its old remote.
+    property bool packageResolved: false
+    property string packageVersion: ""
+    readonly property FileView packageFile: FileView {
+        path: "/usr/share/eclipse/version"
+        printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: {
+            root.packageVersion = text().trim()
+            root.packageResolved = true
+        }
+        onLoadFailed: {
+            root.packageVersion = ""
+            root.packageResolved = true
+        }
+    }
+
+    readonly property bool packaged: root.packageVersion !== ""
+    readonly property bool applyPending: root.packaged && root.packageVersion !== root.version
+    readonly property string setup: {
+        if (!root.packageResolved)
+            return ""
+        if (root.packaged)
+            return "/usr/share/eclipse/setup"
+        return root.repo !== "" && root.repo !== "/usr/share/eclipse" ? `${root.repo}/setup` : ""
+    }
+    readonly property string checkKey: root.setup === "" ? "" : root.packaged ? root.packageVersion
+        : [root.repo, root.version, root.tree].join("\n")
+    onCheckKeyChanged: {
+        root.answered = false
+        root.target = ""
+        Qt.callLater(root.checkStale)
+    }
 
     // ── WHAT IS WAITING ─────────────────────────────────────────────────────
 
@@ -71,32 +103,38 @@ Singleton {
     property var commits: []
     // 0 until the first answer.
     property real checkedAt: 0
-    // The installed version that answer was for: a sync that changes it
-    // makes the answer stale however recent.
+    // A package replacement or source sync can invalidate the answer.
     property string checkedFor: ""
 
     function check(): void {
-        if (root.checking || root.repo === "")
+        if (root.checking || root.setup === "")
             return
         root.checking = true
-        root.checkedFor = root.version
-        root.query.command = [Quickshell.shellPath("scripts/version.py"),
-                              "check", root.repo, root.version, root.tree]
+        root.checkedFor = root.checkKey
+        root.query.command = root.packaged
+            ? ["/usr/bin/python3", "/usr/share/eclipse/home/.config/quickshell/scripts/version.py", "package-check"]
+            : [Quickshell.shellPath("scripts/version.py"), "check", root.repo, root.version, root.tree]
         root.query.running = true
     }
 
     // What opening the page asks for: the network only when the last answer
     // is old enough to be worth another.
     function checkStale(): void {
-        if (root.checkedAt <= 0 || root.checkedFor !== root.version
+        if (root.checkedAt <= 0 || root.checkedFor !== root.checkKey
                 || Date.now() - root.checkedAt > root.freshness)
             root.check()
     }
 
     readonly property Process query: Process {
-        onExited: root.checking = false
+        onExited: {
+            root.checking = false
+            if (root.checkedFor !== root.checkKey)
+                Qt.callLater(root.checkStale)
+        }
         stdout: StdioCollector {
             onStreamFinished: {
+                if (root.checkedFor !== root.checkKey)
+                    return
                 let report = null
                 try {
                     report = JSON.parse(text)
@@ -106,16 +144,6 @@ Singleton {
                 }
                 root.answered = true
                 root.available = report.available === true
-                if (!root.available) {
-                    root.behind = 0
-                    root.ahead = 0
-                    root.target = ""
-                    root.commits = []
-                    root.checkoutBranch = ""
-                    // `checkedAt` stays where it was, so opening the page
-                    // asks again: a checkout that comes back is found.
-                    return
-                }
                 root.upstream = report.upstream ?? ""
                 root.checkoutBranch = report.branch ?? ""
                 root.behind = report.behind ?? 0
@@ -123,7 +151,8 @@ Singleton {
                 root.target = report.target ?? ""
                 root.commits = report.commits ?? []
                 root.offline = report.offline === true
-                root.checkedAt = Date.now()
+                // An unavailable checkout may come back; check again next time.
+                root.checkedAt = root.available ? Date.now() : 0
             }
         }
     }
@@ -135,15 +164,14 @@ Singleton {
     //
     // The packages panel's terminal, down to the line it ends on: one window
     // for everything the shell hands to a command that asks questions and
-    // wants a password. The window rule floats it, and the path goes in as an
-    // argument rather than spliced into the script.
+    // wants a password. The window rule floats it.
     function update(): void {
-        if (root.repo === "")
+        if (root.setup === "")
             return
         Quickshell.execDetached(["kitty", "--class", "impasto-update",
-                                 "--title", "impasto update",
+                                 "--title", "Eclipse update",
                                  "sh", "-c", PackagesService.holdScript, "sh",
-                                 `${root.repo}/setup`, "update"])
+                                 root.packaged ? "/usr/bin/eclipse" : root.setup, "update"])
     }
 
     // ── YOUR CHANGES ────────────────────────────────────────────────────────
@@ -186,27 +214,27 @@ Singleton {
 
     // Asked before the version file is read, the list waits for it.
     property bool listWanted: false
-    onRepoChanged: {
-        if (root.listWanted && root.repo !== "")
+    onSetupChanged: {
+        if (root.listWanted && root.setup !== "")
             root.listFiles()
     }
 
     function listFiles(): void {
-        root.listWanted = root.repo === ""
-        if (root.repo === "" || root.lister.running)
+        root.listWanted = root.setup === ""
+        if (root.setup === "" || root.lister.running)
             return
-        root.lister.command = [`${root.repo}/setup`, "files", "list"]
+        root.lister.command = [root.setup, "files", "list"]
         root.lister.running = true
     }
 
     // Detached for the update's reason: putting back one of the shell's own
     // files reloads it, and a child of this shell would go with the reload.
     function changeFiles(action: string, paths: var): void {
-        if (root.repo === "" || root.changing || paths.length === 0)
+        if (root.setup === "" || root.changing || paths.length === 0)
             return
         root.changing = true
         root.settle.restart()
-        Quickshell.execDetached([`${root.repo}/setup`, "files", action].concat(paths))
+        Quickshell.execDetached([root.setup, "files", action].concat(paths))
     }
 
     // An action that failed before rewriting the manifest must not leave the

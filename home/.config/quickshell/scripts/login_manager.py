@@ -125,7 +125,7 @@ def main():
         restore(snapshot, False)
         raise
     print("Next-boot SDDM configured. Reboot only when ready; current login/session was not stopped.")
-    print("Rollback: ./setup login --restore (restores enablement, not theme files).")
+    print("Rollback: run eclipse repair --restore and choose SDDM login manager (restores enablement, not theme files).")
 
 
 if __name__ == "__main__":

@@ -14,6 +14,8 @@
 set -euo pipefail
 
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+PACKAGE_MODE=0
+[[ ! -f $REPO/revision || ! -f $REPO/version ]] || PACKAGE_MODE=1
 STATE=${XDG_STATE_HOME:-$HOME/.local/state}/impasto
 BACKUPS=$STATE/backups/$(date +%Y%m%d-%H%M%S)
 APPLIED=$STATE/applied
@@ -38,6 +40,8 @@ SKIP_PLUGINS=0
 SKIP_EXTRAS=0
 SUDO=
 SOFT=
+AUTO=0
+WITH_BOOT=0
 # Whether the desk was up when this run began: an install can take it down.
 SHELL_WAS_UP=0
 
@@ -78,22 +82,6 @@ else
     TEXT= MUTED= FAINT= ACCENT= WARN= OFF= BOLD=
 fi
 
-# The wordmark, four rows of half blocks, one field per letter. The colour
-# runs left to right across it, the way paint comes off a loaded brush.
-MARK=(
-    '██  |██▄    ▄██  |███████▄  | ▄█████▄   |▄███████  |████████  |▄███████▄'
-    '██  |██▀█▄▄█▀██  |██    ██  |██     ██  |██▄▄▄▄▄   |   ██     |██     ██'
-    '██  |██  ▀▀  ██  |███████▀  |█████████  | ▀▀▀▀▀██  |   ██     |██     ██'
-    '██  |██      ██  |██        |██     ██  |███████▀  |   ██     |▀███████▀'
-)
-if (( TRUECOLOUR )); then
-    MARK_PAINT=($'\e[38;2;142;102;42m' $'\e[38;2;159;112;45m' $'\e[38;2;181;126;49m'
-                $'\e[38;2;203;140;53m' $'\e[38;2;217;154;64m' $'\e[38;2;228;167;76m'
-                $'\e[38;2;240;179;87m')
-else
-    MARK_PAINT=("$ACCENT" "$ACCENT" "$ACCENT" "$ACCENT" "$ACCENT" "$ACCENT" "$ACCENT")
-fi
-
 # Columns to draw in: what the terminal has, and never past the width of this
 # file's own header boxes. Nought where the output is not a terminal, where a
 # rule is short.
@@ -122,22 +110,6 @@ dashes() {
     printf '%s' "$out"
 }
 
-mark() {
-    local row letters line i
-    # The wordmark is 66 columns wide, and a narrower terminal gets the name
-    # spaced out instead of a wrapped drawing.
-    if (( $(width) < 70 )); then
-        printf '  %s%sI M P A S T O%s\n' "$BOLD" "$ACCENT" "$OFF"
-        return 0
-    fi
-    for row in "${MARK[@]}"; do
-        IFS='|' read -ra letters <<< "$row"
-        line=
-        for i in "${!letters[@]}"; do line+="${MARK_PAINT[i]}${letters[i]}"; done
-        printf '  %s%s\n' "$line" "$OFF"
-    done
-}
-
 # The opening screen. Printed once, and only for a person: a log, a pipe and
 # the `--noconfirm` of an unattended install get the plain lines alone.
 BANNERED=${IMPASTO_RELAUNCHED:-0}
@@ -145,20 +117,34 @@ banner() {
     if (( ! COLOUR || BANNERED )); then return 0; fi
     BANNERED=1
     printf '\n'
-    mark
-    printf '\n  %sa desk for Arch Linux and Hyprland%s   %s%s%s\n\n' \
-        "$MUTED" "$OFF" "$FAINT" "$(version)" "$OFF"
+    printf '  %s%sEclipse%s · Arch Linux and Hyprland · %s\n\n' "$ACCENT" "$BOLD" "$OFF" "$(version)"
 }
 
 usage() {
+    if (( PACKAGE_MODE )); then
+        cat <<'EOF'
+Usage: eclipse <command> [options]
+
+  install      install dependencies and prepare the desktop for first login
+  first-login  finish session-dependent setup inside Hyprland
+  repair       review and repair a desktop feature; --restore allows SDDM rollback
+  update       build the official Eclipse version and apply its desktop files
+  uninstall    remove tracked desktop files that have not been edited
+
+Use --dry-run to preview, or eclipse help for desktop commands.
+Install/update accept --skip-system; install also accepts --skip-packages,
+--skip-plugins, --skip-extras, and --aur-helper yay|paru. --noconfirm uses
+unattended defaults without skipping failed packages or authorizing a reboot.
+EOF
+        return
+    fi
     cat <<'EOF'
 Usage: ./setup <command> [options]
 
-  install     everything, in order: packages, the user folders,
-              home/ into $HOME, system/ into /, the Hyprland plugins, and
-              the extras below once each — one that has to wait is tried
-              again by the next install or update
-  update      git pull, then install again with the same options
+  install     install dependencies and deploy Eclipse; offer to reboot
+  first-login finish integrations in the installing user's Hyprland session
+  repair      review and retry a package or integration in one menu
+  update      update packaged Eclipse from its official fork and deploy files
   uninstall   remove every installed file that has not been edited since,
               and put back what was in the way when it was installed
 
@@ -251,7 +237,7 @@ say() {
     printf '  %s\n' "$line"
 }
 
-fail() { printf '%ssetup:%s %s\n' "$WARN" "$OFF" "$*" >&2; exit 1; }
+fail() { printf '%sEclipse:%s %s\n' "$WARN" "$OFF" "$*" >&2; exit 1; }
 
 # Every change to the machine goes through act, so --dry-run is handled in one
 # place. Callers report what happened (or would have) themselves.
@@ -334,8 +320,8 @@ write_manifest() {
 # must never read half a file.
 put() {
     local src=$1 dst=$2
-    act $SUDO install -D -m "$(stat -c %a "$src")" "$src" "$dst.impasto-new"
-    act $SUDO mv -f "$dst.impasto-new" "$dst"
+    act $SUDO install -D -m "$(stat -c %a "$src")" "$src" "$dst.impasto-new" || fail "unable to stage $dst"
+    act $SUDO mv -f "$dst.impasto-new" "$dst" || fail "unable to replace $dst"
 }
 
 # Moves whatever was in the way into the backups. Files under / are copied
@@ -346,7 +332,8 @@ keep_aside() {
     mkdir -p "$(dirname "$BACKUPS/$name")"
     # Two runs in one second share the directory: never over a kept file.
     while [[ -e $BACKUPS/$name ]]; do name=${2}.$n; n=$(( n + 1 )); done
-    if [[ -n $SUDO ]]; then $SUDO cat "$dst" > "$BACKUPS/$name"; else mv "$dst" "$BACKUPS/$name"; fi
+    if [[ -n $SUDO ]]; then $SUDO cat "$dst" > "$BACKUPS/$name" || fail "unable to back up $dst"
+    else mv "$dst" "$BACKUPS/$name" || fail "unable to back up $dst"; fi
 }
 
 # Removes symlinks into the working tree left by a stow-style install. A
@@ -407,6 +394,13 @@ deploy() {
     while IFS= read -r rel; do
         src=$REPO/$tree/$rel
         dst=$target/$rel
+        if [[ $tree == system && $WITH_BOOT == 0 && ! -f $APPLIED/eclipse-splash ]]; then
+            case $rel in
+                etc/default/grub.d/impasto.cfg|etc/mkinitcpio.conf.d/impasto.conf)
+                    if [[ -v BEFORE[$rel] ]]; then AFTER[$rel]=${BEFORE[$rel]}; fi
+                    continue ;;
+            esac
+        fi
         if [[ $tree == home ]]; then unstow "$rel"; fi
         want=$(digest "$src")
         AFTER[$rel]=$want
@@ -432,8 +426,8 @@ deploy() {
                 put "$src" "$dst"; say "updated  $shown$rel"; said=1
             elif [[ $want == "$was" ]]; then
                 continue    # edited locally, nothing new in the repository
-            elif [[ ! -f $dst.new ]] || [[ $(digest "$dst.new") != "$want" ]]; then
-                put "$src" "$dst.new"
+            else
+                if [[ ! -f $dst.new ]] || [[ $(digest "$dst.new") != "$want" ]]; then put "$src" "$dst.new"; fi
                 say "kept     $shown$rel — edited here; the repository's is beside it as .new"; said=1
             fi
         fi
@@ -460,7 +454,11 @@ deploy() {
     if (( declined )); then
         local verb=sync
         if [[ $tree == system ]]; then verb=system; fi
-        say "skipped  $declined deleted here — ./setup $verb --restore puts them back"; said=1
+        if (( PACKAGE_MODE )); then
+            if [[ $tree == home ]]; then say "skipped  $declined deleted here — restore them in Settings → System → Updates → Changed files"
+            else say "skipped  $declined deleted here — run eclipse repair --restore and choose System integration files"; fi
+        else say "skipped  $declined deleted here — ./setup $verb --restore puts them back"; fi
+        said=1
     fi
     write_manifest "$manifest"
     manifest_unlock
@@ -536,27 +534,13 @@ restore_shell() {
     say 'started  the shell'
 }
 
-# What starting anything again does not fix: a kernel whose modules are no
-# longer on disk, and a session running on libraries that have been replaced.
-reboot_notice() {
-    local hypr
-    if [[ ! -d /usr/lib/modules/$(uname -r) ]]; then
-        say 'reboot when you can: the running kernel is no longer on disk'
-        return 0
-    fi
-    hypr=$(pgrep -x Hyprland | head -1) || return 0
-    if [[ -n $hypr ]] && grep -qE '\.so[^ ]* \(deleted\)' "/proc/$hypr/maps" 2>/dev/null; then
-        say 'reboot when you can: this session runs on libraries that have been replaced'
-    fi
-}
-
-
 # ── VERBS ───────────────────────────────────────────────────────────────────
 
 # The version this checkout is: a release tag, or the tag and the commits
 # since it (with -dirty when the working tree has edits).
 version() {
-    git -C "$REPO" describe --tags --always --dirty 2>/dev/null || echo unknown
+    if (( PACKAGE_MODE )); then cat "$REPO/version"
+    else git -C "$REPO" describe --tags --always --dirty 2>/dev/null || echo unknown; fi
 }
 
 # The tree of the checkout as a sync copies it, edits included: what a later
@@ -722,15 +706,22 @@ verb_sync() {
     soft omp-integration register_omp
     reload_shell
     seed
-    # What Settings → System shows: the version, the branch, the checkout
-    # this copy came from — which is what its Update pulls and runs again —
-    # and the tree that was copied.
-    if (( ! DRY )); then
-        mkdir -p "$STATE"
-        printf '%s\n%s\n%s\n%s\n' "$(version)" \
-            "$(git -C "$REPO" rev-parse --abbrev-ref HEAD 2>/dev/null)" "$REPO" \
-            "$(synced_tree)" > "$STATE/version"
+    if (( ! PACKAGE_MODE )); then record_version; fi
+}
+
+record_version() {
+    if (( DRY )); then return 0; fi
+    local branch tree
+    if (( PACKAGE_MODE )); then
+        branch=main
+        tree=$(<"$REPO/revision")
+    else
+        branch=$(git -C "$REPO" rev-parse --abbrev-ref HEAD 2>/dev/null || true)
+        tree=$(synced_tree)
     fi
+    mkdir -p "$STATE"
+    printf '%s\n%s\n%s\n%s\n' "$(version)" "$branch" "$REPO" "$tree" > "$STATE/version.tmp"
+    mv -f -- "$STATE/version.tmp" "$STATE/version"
 }
 
 # Re-syncs home/ on every save.
@@ -754,11 +745,10 @@ verb_system() {
     section system
     SUDO=sudo
     if [[ -w ${ROOT:-/} ]]; then SUDO=; fi
-    if [[ -n $SUDO ]] && (( ! DRY )); then sudo -v; fi
+    if [[ -n $SUDO ]] && (( ! DRY )); then sudo -v || fail 'administrator access was not granted'; fi
     deploy system "$ROOT" "$STATE/system.manifest" '/'
     # User pictures for the greeter and the lock screen. Never removed.
-    act $SUDO install -d -m 755 "$ROOT/var/lib/impasto/faces"
-    display_manager
+    act $SUDO install -d -m 755 "$ROOT/var/lib/impasto/faces" || fail 'unable to prepare the greeter picture directory'
     i2c_dev
     SUDO=
 }
@@ -777,20 +767,7 @@ i2c_dev() {
     fi
 }
 
-# Installation preserves login-manager choice. Only the explicit login command
-# inspects and changes systemd enablement, without touching active processes.
-display_manager() {
-    command -v sddm >/dev/null || return 0
-    local link=$ROOT/etc/systemd/system/display-manager.service
-    if [[ -e $link || -L $link ]]; then
-        say "kept     $(basename "$(readlink "$link")"), the display manager already enabled"
-        say 'run ./setup login explicitly to select SDDM for the next boot'
-    else
-        say 'login manager unchanged — run ./setup login to inspect and enable SDDM explicitly'
-    fi
-}
-
-# Explicitly requested migration, never part of install/system. Deploy the
+# Explicitly requested migration; never change the active greeter. Deploy the
 # greeter before enabling SDDM; leave the current display-manager process alone.
 verb_login() {
     section login
@@ -801,7 +778,7 @@ verb_login() {
     if (( RESTORE )); then
         options+=(--restore)
     else
-        command -v sddm >/dev/null || fail 'sddm is not installed; run ./setup packages on the target first'
+        command -v sddm >/dev/null || fail 'SDDM is not installed; install the sddm package first'
         SUDO=sudo
         [[ -w /etc ]] && SUDO=
         deploy system "$ROOT" "$STATE/system.manifest" '/'
@@ -832,9 +809,11 @@ aur_helper() {
     fi
     local tmp
     tmp=$(mktemp -d)
-    git clone -q --depth=1 "https://aur.archlinux.org/$HELPER-bin.git" "$tmp/$HELPER-bin"
-    (cd "$tmp/$HELPER-bin" && makepkg -si "${yes[@]}")
-    rm -rf "$tmp"
+    local status=0
+    git clone -q --depth=1 "https://aur.archlinux.org/$HELPER-bin.git" "$tmp/$HELPER-bin" &&
+        (cd "$tmp/$HELPER-bin" && makepkg -si "${yes[@]}") || status=$?
+    rm -rf -- "$tmp"
+    return "$status"
 }
 
 # One name a line, `#` starting a comment anywhere.
@@ -853,7 +832,8 @@ verb_packages() {
     # (hyprpm out of hyprland) needs both at once.
     if (( ${#missing[@]} )); then
         say "missing: ${missing[*]}"
-        act sudo pacman -Syu --needed "${yes[@]}" "${missing[@]}"
+        act sudo pacman -Syu --needed "${yes[@]}" "${missing[@]}" || fail "unable to install required packages: ${missing[*]}"
+        if (( ! DRY )); then pacman -T "${missing[@]}" || fail 'required packages are still missing'; fi
     else
         say "all ${#want[@]} installed"
     fi
@@ -862,9 +842,11 @@ verb_packages() {
     mapfile -t want < <(names "$REPO/packages/aur.txt")
     mapfile -t missing < <(pacman -T "${want[@]}" || true)
     if (( ! ${#missing[@]} )); then say "all ${#want[@]} installed"; return 0; fi
-    say "missing: ${missing[*]}"
-    aur_helper || return 0
-    act "$HELPER" -S --needed "${yes[@]}" "${missing[@]}"
+    local package
+    for package in "${missing[@]}"; do
+        if package_skipped "$package"; then continue; fi
+        install_aur "$package" || fail "installation stopped at $package; rerun eclipse install to continue"
+    done
 }
 
 # Creates the localised XDG folders (existing ones are never renamed). The
@@ -876,24 +858,22 @@ folders() {
         act xdg-user-dirs-update
         say ok
     else
-        say 'xdg-user-dirs is not installed (./setup packages)'
+        say 'xdg-user-dirs is not installed; user folders were not created'
     fi
 }
 
 
-# hyprpm builds against the running Hyprland and keeps the .so in root's
-# /var/cache: it needs the session up, a terminal and a password. Run outside
-# the session, this leaves them to the first one: while PLUGINS_PENDING names
-# the checkout, autostart.lua opens a terminal on `./setup plugins`.
+# hyprpm needs the live Hyprland session, terminal and administrator access.
+# Retain the old pending marker so migration can resume unfinished builds.
 PLUGINS_PENDING=$STATE/plugins-pending
 
 # The repositories are the two named below, so hyprpm's "Are you sure?" gets
 # an empty line, which it takes as yes.
 plugin() {
     if ! hyprpm list 2>/dev/null | grep -q "$1"; then
-        act hyprpm add "$2" </dev/null
+        act hyprpm add "$2" </dev/null || return
     fi
-    act hyprpm enable "$1"
+    act hyprpm enable "$1" || return
     say "$1 ok"
 }
 
@@ -910,7 +890,7 @@ hold_sudo() {
     printf '#!/bin/sh\n[ "$1" = -k ] && exit 0\nexec %s "$@"\n' "$(command -v sudo)" > "$SUDO_SHIM/sudo"
     chmod +x "$SUDO_SHIM/sudo"
     trap release_sudo EXIT
-    sudo -v
+    sudo -v || return
     while kill -0 $$ && sleep 60; do sudo -n -v || break; done 2>/dev/null &
     SUDO_KEEP=$!
     PATH=$SUDO_SHIM:$PATH
@@ -931,48 +911,79 @@ release_sudo() {
 
 verb_plugins() {
     section 'hyprland plugins'
-    if ! hyprctl version >/dev/null 2>&1; then
-        if (( ! DRY )); then mkdir -p "$STATE"; printf '%s\n' "$REPO" > "$PLUGINS_PENDING"; fi
-        say 'built by the first Hyprland session: a terminal asks for your password there'
-        return 0
-    fi
+    in_session || refuse 'the plugins need the running Hyprland session' || return
     say 'building shake to find and glass: your password, once'
-    if (( ! DRY )); then hold_sudo; fi
+    if (( ! DRY )); then hold_sudo || { release_sudo; refuse 'administrator access was not granted'; return; }; fi
+    local status=0 loaded
     # The headers first, and a rebuild of what is there when Hyprland has
     # changed under it, even by a package rebuild of the same version.
-    act python3 "$REPO/home/.config/quickshell/scripts/plugin_sources.py" update
-    plugin dynamic-cursors https://github.com/virtcode/hypr-dynamic-cursors
-    plugin hyprglass https://github.com/hyprnux/hyprglass
-    act hyprpm reload
+    act python3 "$REPO/home/.config/quickshell/scripts/plugin_sources.py" update &&
+        plugin dynamic-cursors https://github.com/virtcode/hypr-dynamic-cursors &&
+        plugin hyprglass https://github.com/hyprnux/hyprglass &&
+        act hyprpm reload || status=$?
     # hyprpm keys its headers on Hyprland's commit alone, so a rebuild of the
     # same version against new libraries keeps stale ones and every plugin is
     # refused, while `reload` still reports success. Only the list says so.
-    if (( ! DRY )) && hyprctl plugin list 2>/dev/null | grep -q '^no plugins loaded'; then
-        act python3 "$REPO/home/.config/quickshell/scripts/plugin_sources.py" update -f
-        act hyprpm reload
+    if (( ! DRY && ! status )); then
+        loaded=$(hyprctl plugin list 2>/dev/null) || status=$?
+        if [[ $loaded != *dynamic-cursors* || $loaded != *hyprglass* ]]; then
+            act python3 "$REPO/home/.config/quickshell/scripts/plugin_sources.py" update -f &&
+                act hyprpm reload && loaded=$(hyprctl plugin list 2>/dev/null) || status=$?
+        fi
+        [[ $loaded == *dynamic-cursors* && $loaded == *hyprglass* ]] || status=1
     fi
     release_sudo
+    (( status == 0 )) || refuse 'the Hyprland plugins did not load' || return
     act rm -f "$PLUGINS_PENDING"
+    stamp plugins
 }
 
 verb_install() {
+    (( EUID != 0 )) || fail 'run eclipse install as the desktop user, not root'
     SECONDS=0
     note_shell
     if (( ! SKIP_PACKAGES )); then verb_packages; fi
     folders
     verb_sync
     if (( ! SKIP_SYSTEM )); then verb_system; fi
-    if (( ! SKIP_PLUGINS )); then verb_plugins; fi
-    if (( ! SKIP_EXTRAS )); then extras; fi
-    section done "$(elapsed)"
-    restore_shell
-    if ! shell_up; then
-        say 'log out and in again: the desk starts with the next Hyprland session'
+    if (( ! SKIP_EXTRAS )); then
+        if [[ ! -d $CURSOR_SEED ]]; then run_integration cursors || say 'Cursor setup can be retried in eclipse repair.'; fi
+        run_integration omp || say 'OMP setup can be retried in eclipse repair.'
+        if (( ! SKIP_SYSTEM )) && [[ -z $ROOT ]] && ! applied eclipse-splash &&
+            confirm 'Set up the Plymouth boot splash and rebuild the initramfs (sudo)?'; then
+            run_integration splash || fail 'boot splash setup did not finish; see the error above before rebooting'
+        fi
     fi
-    reboot_notice
+    if (( ! SKIP_SYSTEM )) && [[ -z $ROOT ]]; then install_login_choice; fi
+    if (( SKIP_PLUGINS )); then remember no-plugins; else forget no-plugins; fi
+    if (( SKIP_EXTRAS )); then remember no-extras; else forget no-extras; fi
+    remember ready
+    if (( PACKAGE_MODE )); then record_version; fi
+    restore_shell
+    section 'Desktop installation complete' "$(elapsed)"
+    skip_summary
+    say 'After reboot, select Hyprland. Eclipse first-login setup finishes session integrations.'
+    if (( ! DRY )) && [[ -z $ROOT ]] && confirm 'Reboot now? (No leaves you here)'; then
+        systemctl reboot || fail 'could not reboot; reboot when ready and select Hyprland'
+    fi
+}
+
+verb_apply_update() {
+    (( PACKAGE_MODE && EUID != 0 )) || fail 'run eclipse update as the desktop user with the package installed'
+    note_shell
+    verb_sync
+    if (( ! SKIP_SYSTEM )); then verb_system; fi
+    restore_shell
+    record_version
+    say 'Eclipse desktop files applied.'
 }
 
 verb_update() {
+    if (( PACKAGE_MODE )); then
+        (( EUID != 0 )) || fail 'run eclipse update as the desktop user, not root'
+        packaged_update
+        return
+    fi
     section git
     local before arg origin branch remote merge
     before=$(version)
@@ -1093,19 +1104,14 @@ verb_uninstall() {
 
 # ── EXTRAS ──────────────────────────────────────────────────────────────────
 #
-# What a copied file cannot hold: what opens which file, dark GTK, the cursor,
-# Strata's portal, Sine's bootloader, Spotify, face unlock, camera effects and the
-# boot splash.
-# `install` sets each up once per machine, and one that cannot run yet is
-# skipped with the reason and tried again by the next install or update.
-# After that only its own verb runs it, so a setting changed in one of those
-# programs is kept.
+# What a copied file cannot hold. Session-bound integrations are orchestrated
+# by first-login setup or repair, not by an unattended deployment.
 
 # Run on its own, a verb stops at a refusal; run from install, it says why
 # and the install carries on.
 refuse() {
     if [[ -z $SOFT ]]; then fail "$*"; fi
-    say "skipped  — $* (./setup $SOFT, or the next update)"
+    say "not complete — $*"
     return 1
 }
 
@@ -1130,20 +1136,6 @@ palette_target() {
     return "$status"
 }
 
-# Spotify is patched again whenever an update of the player has put the
-# unpatched xpui.spa back.
-extras() {
-    applied app-defaults-v2 || soft defaults verb_defaults
-    if [[ ! -d $CURSOR_SEED ]]; then soft cursors verb_cursors; fi
-    applied strata || soft strata verb_strata
-    applied sine || soft sine verb_sine
-    soft omp verb_omp
-    applied face || soft face verb_face
-    applied camera || soft camera verb_camera
-    applied eclipse-splash || soft splash verb_splash
-    if ! applied spotify || [[ -f /opt/spotify/Apps/xpui.spa ]]; then soft spotify verb_spotify; fi
-}
-
 # What opens which file, and whether GTK applications are dark: machine state,
 # so nothing is carried. A line is skipped whole when ~/.config/mimeapps.list
 # already names a default for any of its types, so a browser or viewer
@@ -1151,7 +1143,6 @@ extras() {
 DEFAULT_APPS=(
     'imv.desktop image/jpeg image/png image/gif image/webp image/svg+xml image/bmp image/tiff image/avif image/heif image/jxl image/qoi'
     'eclipse-nvim.desktop text/plain application/json'
-    'io.github.lgse.Strata.desktop inode/directory'
     'zen.desktop text/html application/pdf x-scheme-handler/http x-scheme-handler/https'
     'org.telegram.desktop.desktop x-scheme-handler/tg x-scheme-handler/tonsite x-scheme-handler/ton'
 )
@@ -1197,11 +1188,11 @@ verb_defaults() {
         act xdg-mime default "${words[0]}" "${words[@]:1}" || refuse 'xdg-mime failed' || return
         say "${words[0]}  ${words[*]:1}"
     done
-    local target status skipped=0
+    local target status
     for target in gtk nautilus; do
         status=0
         palette_target "$target" || status=$?
-        if (( status == 3 )); then skipped=1; continue; fi
+        if (( status == 3 )); then continue; fi
         (( status == 0 )) || refuse 'palette settings could not be read' || return
         if [[ $target == gtk ]]; then
             act gsettings set org.gnome.desktop.interface color-scheme prefer-dark \
@@ -1215,10 +1206,7 @@ verb_defaults() {
             fi
         fi
     done
-    if (( ! skipped )); then
-        stamp defaults
-        stamp app-defaults-v2
-    fi
+    stamp app-defaults-v2
 }
 
 # Shake-to-find magnifies the pointer, so it has to be a vector cursor. Fetches
@@ -1261,12 +1249,7 @@ verb_spotify() {
         refuse 'close Spotify first: patching it restarts it' || return
     fi
     if [[ ! -w /opt/spotify || ! -w /opt/spotify/Apps ]]; then
-        if (( ! DRY )) && ! ask 'spicetify patches /opt/spotify — make it writable (sudo chmod a+wr)?'; then
-            refuse '/opt/spotify is not writable: sudo chmod a+wr -R /opt/spotify' || return
-        fi
-        act sudo chmod a+wr /opt/spotify && act sudo chmod -R a+wr /opt/spotify/Apps \
-            || refuse 'could not make /opt/spotify writable' || return
-        say 'made /opt/spotify writable'
+        refuse 'Spotify still works without Eclipse theming; its application files are not writable and Eclipse will not change their permissions' || return
     fi
     # The package manager updates spicetify, and the palette push runs
     # `spicetify refresh`, which would otherwise ask GitHub each time.
@@ -1287,16 +1270,21 @@ verb_strata() {
     command -v strata >/dev/null || refuse 'strata is not installed (package: strata-bin)' || return
     command -v xdg-mime >/dev/null || refuse 'xdg-utils is not installed' || return
     local status=0
-    act python3 "$THEME_MANAGER" prepare-strata || status=$?
-    if (( status == 3 )); then
-        say 'left alone — switched off in Settings › Appearance › Applications'
-        return 0
+    if (( ! DRY )) && ! optional_off strata; then
+        local attempt
+        for (( attempt=0; attempt<20; attempt++ )); do
+            [[ ! -s $APP_STATE/app-palette.json ]] || break
+            sleep 0.25
+        done
     fi
-    (( status == 0 )) || refuse 'Strata theme setup failed; close Strata and select an Eclipse palette first' || return
+    act python3 "$THEME_MANAGER" prepare-strata || status=$?
+    if (( status == 3 )); then say 'Strata theme left alone — switched off in Settings › Appearance › Applications'
+    elif (( status != 0 )); then refuse 'Strata theme setup failed; close Strata and select an Eclipse palette first' || return; fi
     act strata --install-portal || refuse 'Strata portal setup failed; run inside the Hyprland session' || return
     act xdg-mime default io.github.lgse.Strata.desktop inode/directory || refuse 'folder association failed' || return
     act python3 "$REPO/home/.config/quickshell/scripts/app_integrations.py" file-manager \
         || refuse 'Strata file-location service setup failed' || return
+    if (( ! DRY )); then strata_portal_ready || refuse 'Strata file-picker service did not respond' || return; fi
     stamp strata
     say 'Strata folders and FileChooser configured; screen-sharing routes retained'
 }
@@ -1340,13 +1328,29 @@ verb_sine() {
     section sine
     local profile=${SINE_PROFILE:-} program=${SINE_PROGRAM:-}
     if [[ -z $profile || -z $program ]]; then
-        if [[ ! -t 0 ]] || (( NOCONFIRM )); then
-            refuse 'open Zen about:support, note Profile Directory and installation directory; close Zen, then run SINE_PROFILE=/path SINE_PROGRAM=/path ./setup sine' || return
+        [[ -t 0 ]] && (( ! NOCONFIRM )) || { refuse 'Sine setup needs an interactive terminal'; return; }
+        command -v zen-browser >/dev/null || refuse 'Zen is not installed' || return
+        local answer
+        say 'Open Zen to about:support. Find Profile Directory and Application Binary.'
+        say 'If you have more than one profile, open about:profiles and launch the one you want first.'
+        say 'Copy the profile path and quit all Zen windows before proceeding.'
+        if confirm 'Open Zen to about:support now?'; then
+            (if [[ -v onboard_lock ]]; then exec {onboard_lock}>&-; fi; exec zen-browser about:support) >/dev/null 2>&1 &
         fi
-        say 'From Zen about:support, note Profile Directory and Application Binary directory. Close Zen before continuing.'
-        read -r -p '  existing Zen profile directory: ' profile
-        read -r -p '  Zen installation directory (contains application.ini): ' program
+        [[ -n $profile ]] || read -er -p '  Zen Profile Directory (blank to defer): ' profile || return 1
+        [[ -n $profile ]] || { say 'Sine deferred.'; return 1; }
+        if [[ -z $program ]]; then
+            program=$(zen_program) || program=
+            if [[ -z $program ]]; then
+                read -er -p '  Directory containing the Zen application binary and application.ini: ' program || return 1
+            else
+                say "Zen installation directory: $program"
+                read -er -p '  Press Enter to use it, or enter another installation directory: ' answer || return 1
+                program=${answer:-$program}
+            fi
+        fi
     fi
+    [[ -n $program ]] || { say 'Sine deferred.'; return 1; }
     act python3 "$REPO/home/.config/quickshell/scripts/app_integrations.py" sine "$profile" "$program" \
         || refuse 'Sine setup failed' || return
     stamp sine
@@ -1385,7 +1389,7 @@ verb_face() {
         fail 'no infrared camera: face unlock needs one'
     fi
     [[ -f /etc/pam.d/impasto-face ]] \
-        || refuse "the lock screen's PAM service is not installed (./setup system)" || return
+        || refuse "the lock screen's PAM service is not installed; choose System integration files in eclipse repair" || return
     # Built without its test suite: one test races the compare process against
     # the password prompt and fails under a parallel build, and passes alone.
     if ! command -v howdy >/dev/null; then
@@ -1404,10 +1408,11 @@ verb_face() {
         say 'kept     the face already enrolled · Settings → Session adds another'
     elif (( NOCONFIRM )) || [[ ! -t 0 ]]; then
         refuse 'enrolling needs you in front of the camera' || return
-    elif ask 'enrol your face now? look straight at the camera'; then
+    elif confirm 'Enroll your face now? Look straight at the camera.'; then
         act sudo howdy add || refuse 'no face was enrolled' || return
     else
-        say 'skipped  enrolling · ./setup face when you want it'
+        say 'Face enrollment skipped. Use eclipse repair when you want it.'
+        return 1
     fi
     stamp face
     say 'ok · lock the screen and look at it'
@@ -1509,13 +1514,14 @@ verb_splash() {
     [[ -z $ROOT ]] || refuse 'the boot splash is set up on the machine itself, not in a chroot' || return
     command -v plymouth-set-default-theme >/dev/null || refuse 'plymouth is not installed (package: plymouth)' || return
     command -v mkinitcpio >/dev/null || refuse 'the initramfs is not built by mkinitcpio' || return
-    [[ -f /usr/share/plymouth/themes/eclipse/eclipse.plymouth && -f /etc/mkinitcpio.conf.d/impasto.conf ]] \
-        || refuse 'the theme is not installed (./setup system)' || return
     if (( DRY )); then
         say 'would choose the theme, add splash to the kernel command line and rebuild the initramfs'
         return 0
     fi
-    sudo -v
+    sudo -v || refuse 'administrator access was not granted' || return
+    WITH_BOOT=1 verb_system
+    [[ -f /usr/share/plymouth/themes/eclipse/eclipse.plymouth && -f /etc/mkinitcpio.conf.d/impasto.conf ]] \
+        || refuse 'review system file conflicts before setting up Plymouth' || return
     if [[ $(plymouth-set-default-theme) != eclipse ]]; then
         act sudo plymouth-set-default-theme eclipse || refuse 'the theme could not be chosen' || return
     fi
@@ -1566,6 +1572,7 @@ verb_check() {
 
     section python
     mapfile -t files < <(find home -name '*.py')
+    if (( PACKAGE_MODE )); then files+=(/usr/bin/eclipse); else files+=(bin/eclipse); fi
     python3 -c 'import ast, sys; [ast.parse(open(f, encoding="utf-8").read(), f) for f in sys.argv[1:]]' \
         "${files[@]}"
     say 'syntax ok'
@@ -1582,7 +1589,8 @@ verb_check() {
 
     section bash
     local f
-    bash -n setup
+    for f in setup lib/*.sh; do bash -n "$f"; done
+    if (( ! PACKAGE_MODE )); then bash -n PKGBUILD; bash -n completions/eclipse; fi
     while IFS= read -r f; do
         if [[ $f == *.sh || $f == *.bash || $f == */.bashrc || $f == */.bash_profile \
                 || $f == */bash-completion/completions/* ]] || { [[ $f == home/.local/bin/* ]] && [[ $(IFS= read -r line < "$f"; printf '%s' "$line") == '#!/usr/bin/env bash' ]]; }; then
@@ -1744,9 +1752,9 @@ parts() {
             name=${PARTS[i]#*:}
             case ${PARTS[i]%%:*} in
                 packages) note="$pacman from the repositories, $aur from the AUR" ;;
-                system)   note='sddm, unless this machine already has one' ;;
-                plugins)  note='shake to find · glass on the windows' ;;
-                extras)   note='OMP, Strata portal, Sine, Spotify, GTK, your face, the camera, the boot splash' ;;
+                system)   note='system files and optional graphical login' ;;
+                plugins)  note='shake to find and refraction at first login' ;;
+                extras)   note='optional Plymouth, OMP, and app setup' ;;
             esac
             if (( on[i] )); then box="$ACCENT◉$OFF"; else box="$FAINT○$OFF"; fi
             if (( i == at )); then
@@ -1840,11 +1848,12 @@ main() {
             --aur-helper)    (( $# > 1 )) || fail '--aur-helper takes yay or paru'; HELPER=$2; shift ;;
             --aur-helper=*)  HELPER=${1#*=} ;;
             --noconfirm)     NOCONFIRM=1 ;;
+            --auto)          AUTO=1 ;;
             -n|--dry-run)    DRY=1 ;;
             -w|--watch)      WATCH=1 ;;
             --restore)       RESTORE=1 ;;
             -h|--help)       usage; exit 0 ;;
-            -*)              fail "unknown option: $1 (./setup help)" ;;
+            -*)              fail "unknown option: $1; use --help" ;;
             *)               if [[ $verb == files ]]; then FILES_ARGS+=("$1")
                              else [[ -z $verb ]] || fail "one command at a time: $verb, or $1"; verb=$1; fi ;;
         esac
@@ -1855,14 +1864,17 @@ main() {
         ''|yay|paru) ;;
         *) fail '--aur-helper takes yay or paru' ;;
     esac
-    case $verb in install|update|uninstall) banner ;; esac
-    if (( DRY )) && [[ -z ${IMPASTO_RELAUNCHED:-} ]]; then
+    case $verb in install|update|uninstall|repair|first-login) if (( ! AUTO )); then banner; fi ;; esac
+    if (( DRY && ! AUTO )) && [[ -z ${IMPASTO_RELAUNCHED:-} ]]; then
         printf '  %sdry run — nothing on this machine is changed%s\n' "$MUTED" "$OFF"
     fi
 
     case $verb in
         install)   verb_install ;;
+        first-login) verb_first_login ;;
+        repair)    verb_repair ;;
         update)    verb_update ;;
+        apply-update) verb_apply_update ;;
         uninstall) verb_uninstall ;;
         packages)  verb_packages ;;
         sync)      if (( WATCH )); then verb_watch; else verb_sync; fi ;;
@@ -1886,4 +1898,6 @@ main() {
     esac
 }
 
+source "$REPO/lib/onboarding.sh"
+if (( PACKAGE_MODE )); then source "$REPO/lib/update.sh"; fi
 main "$@"

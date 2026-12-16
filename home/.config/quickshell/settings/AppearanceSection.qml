@@ -146,7 +146,7 @@ SettingsSection {
         SettingGroup {
             title: Tr.t("Application windows")
             note: Tr.t("One compositor-controlled material for ordinary application windows.")
-            hint: Tr.t("Classic is opaque. Glass uses 90% opacity and blur; Liquid uses 75% and optional refraction (./setup plugins). The whole window fades. Image/video viewers, screenshot editing, fullscreen and reported photo/video surfaces stay opaque and unrefracted. Embedded browser media still shares the normal browser window's material; fullscreen protects the whole window. Quickshell is separate. Game mode temporarily uses Classic.")
+            hint: Tr.t("Classic is opaque. Glass uses 90% opacity and blur; Liquid uses 75% and optional refraction (eclipse repair). The whole window fades. Image/video viewers, screenshot editing, fullscreen and reported photo/video surfaces stay opaque and unrefracted. Embedded browser media still shares the normal browser window's material; fullscreen protects the whole window. Quickshell is separate. Game mode temporarily uses Classic.")
 
             GroundRow {
                 key: "windowMaterial"

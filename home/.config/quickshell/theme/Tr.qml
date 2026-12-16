@@ -143,7 +143,7 @@ QtObject {
             "Could not open NetworkManager's editor. Install nm-connection-editor and networkmanager-openvpn for OpenVPN forms.": "No se pudo abrir el editor de NetworkManager. Instala nm-connection-editor y networkmanager-openvpn para los formularios OpenVPN.",
             "Application windows": "Ventanas de aplicaciones",
             "One compositor-controlled material for ordinary application windows.": "Un material controlado por el compositor para las ventanas de aplicaciones normales.",
-            "Classic is opaque. Glass uses 90% opacity and blur; Liquid uses 75% and optional refraction (./setup plugins). The whole window fades. Image/video viewers, screenshot editing, fullscreen and reported photo/video surfaces stay opaque and unrefracted. Embedded browser media still shares the normal browser window's material; fullscreen protects the whole window. Quickshell is separate. Game mode temporarily uses Classic.": "Clásico es opaco. Cristal usa un 90 % de opacidad y desenfoque; Líquido usa un 75 % y refracción opcional (./setup plugins). Se atenúa toda la ventana. Los visores de imágenes/vídeo, la edición de capturas, la pantalla completa y las superficies identificadas como foto/vídeo permanecen opacos y sin refracción. El contenido multimedia incrustado en el navegador comparte el material de su ventana normal; la pantalla completa protege toda la ventana. Quickshell es independiente. El modo juego usa Clásico temporalmente.",
+            "Classic is opaque. Glass uses 90% opacity and blur; Liquid uses 75% and optional refraction (eclipse repair). The whole window fades. Image/video viewers, screenshot editing, fullscreen and reported photo/video surfaces stay opaque and unrefracted. Embedded browser media still shares the normal browser window's material; fullscreen protects the whole window. Quickshell is separate. Game mode temporarily uses Classic.": "Clásico es opaco. Cristal usa un 90 % de opacidad y desenfoque; Líquido usa un 75 % y refracción opcional (eclipse repair). Se atenúa toda la ventana. Los visores de imágenes/vídeo, la edición de capturas, la pantalla completa y las superficies identificadas como foto/vídeo permanecen opacos y sin refracción. El contenido multimedia incrustado en el navegador comparte el material de su ventana normal; la pantalla completa protege toda la ventana. Quickshell es independiente. El modo juego usa Clásico temporalmente.",
             "Quickshell": "Quickshell",
             "Focus distinction": "Distinción del foco",
             "Keep the focused window clear and soften inactive windows.": "Mantén nítida la ventana enfocada y suaviza las ventanas inactivas.",
@@ -898,7 +898,7 @@ QtObject {
             "core": "núcleo",
             "Find a system…": "Busca un sistema…",
             "New": "Nueva",
-            "Machines need quickemu, which ./setup packages installs.": "Las máquinas necesitan quickemu, que instala ./setup packages.",
+            "Machines need quickemu. Run eclipse repair if it is missing.": "Las máquinas necesitan quickemu. Ejecuta eclipse repair si no está instalado.",
             "No machines yet. Pick a system in New.": "Aún no hay máquinas. Elige un sistema en Nueva.",
             "Downloading": "Descargando",
             "snapshots": "instantáneas",
@@ -971,7 +971,7 @@ QtObject {
             "in any call": "en cualquier llamada",
             "Virtual camera": "Cámara virtual",
             "No camera is plugged in.": "No hay ninguna cámara conectada.",
-            "Run ./setup camera once to set the virtual camera up.": "Ejecuta ./setup camera una vez para preparar la cámara virtual.",
+            "Run eclipse repair to set the virtual camera up.": "Ejecuta eclipse repair para preparar la cámara virtual.",
             "The virtual camera is off.": "La cámara virtual está apagada.",
             "The camera could not be opened. Another program may be holding it.": "No se pudo abrir la cámara. Puede que otro programa la esté usando.",
             "Waking the camera": "Despertando la cámara",
@@ -1157,8 +1157,8 @@ QtObject {
             "Terminal": "Terminal",
             "size": "tamaño",
             "Glass": "Cristal",
-            "Needs the refraction plugin — run ./setup plugins":
-                "Necesita el plugin de refracción — ejecuta ./setup plugins",
+            "Needs the refraction plugin — run eclipse repair":
+                "Necesita el plugin de refracción — ejecuta eclipse repair",
             "Shadow": "Sombra",
             "Lifted off the wallpaper": "Despegadas del fondo",
             "Flat": "Planas",
@@ -1304,14 +1304,14 @@ QtObject {
             "The cursor": "El cursor",
             "One vector shape, sharp at any size — Palette follows the wallpaper.":
                 "Una forma vectorial, nítida a cualquier tamaño — Paleta sigue al fondo.",
-            "Colour and size are applied with hyprctl setcursor, so every application updates at once and Palette follows wallpaper changes. Shake to find briefly enlarges the pointer when you shake the mouse; it needs the hypr-dynamic-cursors plugin (./setup plugins).":
-                "El color y el tamaño se aplican con hyprctl setcursor, así que todas las aplicaciones cambian a la vez y Paleta sigue los cambios de fondo. Agitar para encontrar agranda el puntero un momento al agitar el ratón; necesita el plugin hypr-dynamic-cursors (./setup plugins).",
+            "Colour and size are applied with hyprctl setcursor, so every application updates at once and Palette follows wallpaper changes. Shake to find briefly enlarges the pointer when you shake the mouse; it needs the hypr-dynamic-cursors plugin (eclipse repair).":
+                "El color y el tamaño se aplican con hyprctl setcursor, así que todas las aplicaciones cambian a la vez y Paleta sigue los cambios de fondo. Agitar para encontrar agranda el puntero un momento al agitar el ratón; necesita el plugin hypr-dynamic-cursors (eclipse repair).",
             "Cursor colour": "Color del cursor",
             "Cursor size": "Tamaño del cursor",
             "24 px — the default": "24 px — el valor por defecto",
             "Shake to find": "Agitar para encontrar",
-            "Needs the cursor plugin — run ./setup plugins":
-                "Necesita el plugin del cursor — ejecuta ./setup plugins",
+            "Needs the cursor plugin — run eclipse repair":
+                "Necesita el plugin del cursor — ejecuta eclipse repair",
             "Black": "Negro",
             "White": "Blanco",
             "Red": "Rojo",
@@ -1507,7 +1507,7 @@ QtObject {
                 "El nombre es el nombre completo de tu cuenta, y la foto se guarda, recortada en cuadrado, donde también la lee la pantalla de inicio de sesión. Haz clic en la foto o suelta una imagen en la tarjeta para cambiarla.",
             "Saving…": "Guardando…",
             "The picture was not changed": "La foto no se cambió",
-            "The lock screen only, until ./setup system": "Solo en el bloqueo, hasta ./setup system",
+            "The lock screen only; run eclipse repair to restore login screen support": "Solo en el bloqueo; ejecuta eclipse repair para restablecer la compatibilidad con la pantalla de inicio de sesión",
             "On the lock and login screens": "En el bloqueo y en el inicio de sesión",
 
             "Only the profile in use. The others are left as they were.":

@@ -1,7 +1,7 @@
 // ╭──────────────────────────────────────────────────────────────────────────╮
 // │                                                                          │
 // │   C O M M A N D S                                                        │
-// │   the shell over ipc · what the impasto command calls                    │
+// │   the shell over ipc · what the eclipse command calls                    │
 // │                                                                          │
 // │   github.com/andreumassanet/impasto                                      │
 // │                                                                          │
@@ -484,7 +484,7 @@ Scope {
 
         function set(id: string): string {
             if (!ThemeService.availableThemes.some(entry => entry.id === id))
-                return root.fail(`not a palette: "${id}" (impasto theme list)`)
+                return root.fail(`not a palette: "${id}" (eclipse theme list)`)
             ThemeService.setTheme(id)
             return root.ok({ palette: id })
         }
